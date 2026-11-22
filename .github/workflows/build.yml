@@ -36,9 +36,12 @@ jobs:
       - name: Install host dependencies
         run: |
           sudo apt-get update
+          # no distro qemu-user-static/binfmt here: pmbootstrap registers its own binfmt_misc
+          # handlers (with the F flag) and a distro registration gets in the way of that
           sudo apt-get install -y --no-install-recommends \
-            python3-pip git openssl sudo qemu-user-static binfmt-support \
-            xz-utils rsync
+            python3-pip git openssl sudo xz-utils rsync
+          sudo modprobe binfmt_misc || true
+          mount | grep -q binfmt_misc || sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
           pip3 install --break-system-packages "git+https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git@3.12.1"
           pmbootstrap --version
 
@@ -58,6 +61,19 @@ jobs:
           git checkout "$LINUX_COMMIT"
           git apply --3way "$GITHUB_WORKSPACE"/kernel/*.patch
           git status --short | wc -l
+
+      - name: Restore package and compiler caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK }}/packages
+            ${{ env.WORK }}/config_abuild
+            ${{ env.WORK }}/cache_ccache_aarch64
+            ${{ env.WORK }}/cache_ccache_x86_64
+            ${{ env.WORK }}/cache_distfiles
+          key: pmb-${{ runner.os }}-${{ hashFiles('pmaports/**', 'kernel/**') }}
+          restore-keys: |
+            pmb-${{ runner.os }}-
 
       - name: Configure pmbootstrap
         run: |

@@ -39,7 +39,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             python3-pip git openssl sudo qemu-user-static binfmt-support \
             xz-utils rsync
-          pip3 install --break-system-packages "pmbootstrap==3.12.*"
+          pip3 install --break-system-packages "git+https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git@3.12.1"
           pmbootstrap --version
 
       - name: Fetch pmaports and apply overlay

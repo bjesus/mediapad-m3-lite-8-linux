@@ -1,0 +1,3 @@
+# Let the seat user (Phosh session) use the CAMSS/Venus V4L2 and media nodes without the video group
+SUBSYSTEM=="video4linux", KERNEL=="video[0-9]*", TAG+="uaccess"
+SUBSYSTEM=="media", KERNEL=="media[0-9]*", TAG+="uaccess"

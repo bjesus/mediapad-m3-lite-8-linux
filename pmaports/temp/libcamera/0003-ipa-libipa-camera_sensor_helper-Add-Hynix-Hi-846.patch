@@ -1,0 +1,31 @@
+From: Huawei CPN mainline port
+Subject: [PATCH] ipa: libipa: camera_sensor_helper: Add Hynix Hi-846
+
+The Hi-846 analogue gain register (0x0077, 0..240 in steps of 8) encodes
+gain = 1 + code / 16; the black level is 64 at 10 bits.
+
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -519,6 +519,22 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("gc08a3", CameraSensorHelperGc08a3)
+ 
++class CameraSensorHelperHi846 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperHi846()
++	{
++		/* From datasheet: 64 at 10bits. */
++		blackLevel_ = 4096;
++		/*
++		 * Analogue gain register 0x0077 (0..240, step 8):
++		 * gain = 1 + code / 16.
++		 */
++		gain_ = AnalogueGainLinear{ 1, 16, 0, 16 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("hi846", CameraSensorHelperHi846)
++
+ class CameraSensorHelperHm1246 : public CameraSensorHelper
+ {
+ public:

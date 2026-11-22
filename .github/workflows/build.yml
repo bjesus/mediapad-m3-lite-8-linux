@@ -1,0 +1,128 @@
+name: Build postmarketOS image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "PLAN.md", "reference/**", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ui:
+        description: "User interface (pmaports UI name)"
+        default: phosh
+      password:
+        description: "Login password baked into the image"
+        default: "147147"
+
+env:
+  PMAPORTS_COMMIT: 82eac8fd85cd2842de7df57727a1c8c8b64b2afd
+  LINUX_REPO: https://github.com/msm89x7-mainline/linux.git
+  LINUX_COMMIT: 15c904f9ffe013d23bbd71d3d2113b4e8ef12687
+  DEVICE: qcom-msm89x7
+  WORK: /home/runner/pmbootstrap
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-pip git openssl sudo qemu-user-static binfmt-support \
+            xz-utils rsync
+          pip3 install --break-system-packages "pmbootstrap==3.12.*"
+          pmbootstrap --version
+
+      - name: Fetch pmaports and apply overlay
+        run: |
+          git clone https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$WORK-pmaports"
+          cd "$WORK-pmaports"
+          # the commit this port was developed against; fall back to the tip of main
+          git checkout "$PMAPORTS_COMMIT" || echo "pmaports pin not found, using main tip"
+          cp -r "$GITHUB_WORKSPACE/pmaports/." .
+          git status --short | head -40
+
+      - name: Fetch kernel source and apply patch
+        run: |
+          git clone --no-checkout "$LINUX_REPO" "$WORK-linux"
+          cd "$WORK-linux"
+          git checkout "$LINUX_COMMIT"
+          git apply --3way "$GITHUB_WORKSPACE"/kernel/*.patch
+          git status --short | wc -l
+
+      - name: Configure pmbootstrap
+        run: |
+          mkdir -p ~/.config
+          cat > ~/.config/pmbootstrap_v3.cfg <<CFG
+          [pmbootstrap]
+          aports = $WORK-pmaports
+          work = $WORK
+          device = $DEVICE
+          ui = ${{ github.event.inputs.ui || 'phosh' }}
+          ui_extras = False
+          user = user
+          hostname = mediapad
+          timezone = UTC
+          locale = en_US.UTF-8
+          ssh_keys = False
+          sudo_timer = False
+          auto_zap_misconfigured_chroots = yes
+          is_default_channel = False
+          extra_packages = huawei-cpn-config
+          service_manager = systemd
+          build_pkgs_on_install = True
+          jobs = 4
+          [providers]
+          postmarketos-base-ui-audio-backend = pipewire
+          [mirrors]
+          CFG
+          mkdir -p "$WORK"
+          pmbootstrap config
+          # pmbootstrap needs passwordless sudo and a tty-less environment: runners have both
+          sudo -n true
+
+      - name: Build packages
+        run: |
+          pmbootstrap --details-to-stdout build --arch aarch64 lk2nd
+          pmbootstrap --details-to-stdout build --arch aarch64 --src="$WORK-linux" linux-postmarketos-qcom-msm89x7
+          pmbootstrap --details-to-stdout build --arch aarch64 device-qcom-msm89x7 huawei-cpn-config iio-sensor-proxy
+          pmbootstrap --details-to-stdout build --arch aarch64 libcamera
+
+      - name: Build rootfs image
+        run: |
+          pmbootstrap --details-to-stdout install --no-sshd --password "${{ github.event.inputs.password || '147147' }}"
+          mkdir -p out
+          pmbootstrap export out/export
+          ls -la out/export/
+
+      - name: Collect artifacts
+        run: |
+          set -e
+          cp -L out/export/${DEVICE}.img out/rootfs-${DEVICE}.img
+          cp -L out/export/lk2nd.img out/lk2nd-msm8952.img 2>/dev/null || \
+            cp "$WORK"/chroot_rootfs_${DEVICE}/boot/lk2nd.img out/lk2nd-msm8952.img
+          # sparse image for fastboot (smaller download, direct `fastboot flash userdata`)
+          sudo apt-get install -y --no-install-recommends android-sdk-libsparse-utils
+          img2simg out/rootfs-${DEVICE}.img out/rootfs-${DEVICE}.simg
+          xz -T0 -3 out/rootfs-${DEVICE}.simg
+          rm -f out/rootfs-${DEVICE}.img
+          cp "$GITHUB_WORKSPACE"/README.md out/
+          ls -la out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mediapad-m3-lite-8-postmarketos
+          path: |
+            out/rootfs-*.simg.xz
+            out/lk2nd-msm8952.img
+            out/README.md
+          retention-days: 30

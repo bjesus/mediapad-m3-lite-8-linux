@@ -1,0 +1,4305 @@
+diff --git a/.gitignore b/.gitignore
+index 3044b9590..bed6d9f7f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -13,7 +13,6 @@
+ .*
+ *.a
+ *.asn1.[ch]
+-*.bc
+ *.bin
+ *.bz2
+ *.c.[012]*.*
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 0e344cb9d..2a2b977f1 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -137,6 +137,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-samsung-a7.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-sony-xperia-kanuti-tulip.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-wingtech-wt82918.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-wingtech-wt82918hd.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8940-huawei-cpn.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8940-xiaomi-santoni.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8940-xiaomi-ugg.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8953-flipkart-rimob.dtb
+diff --git a/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
+new file mode 100644
+index 000000000..ae10630b6
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
+@@ -0,0 +1,1034 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Common device tree for the Huawei MediaPad M3 Lite family ("bach"):
++ *  - MediaPad M3 Lite 8  (CPN-xxx, internal name "chopin")
++ *  - MediaPad M3 Lite 10 (BAH-xxx, internal name "bach")
++ *
++ * Copyright (c) 2026
++ */
++
++#include <dt-bindings/arm/qcom,ids.h>
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
++#include "msm8940.dtsi"
++#include "pm8937.dtsi"
++#include "pmi8950.dtsi"
++#include "msm8937-qdsp6.dtsi"
++
++/ {
++	chassis-type = "tablet";
++
++	aliases {
++		serial0 = &blsp1_uart2;
++		mmc0 = &sdhc_1;
++		mmc1 = &sdhc_2;
++	};
++
++	chosen {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		stdout-path = "framebuffer0";
++
++		/* Continuous splash framebuffer set up by the bootloader (1200x1920 RGB888) */
++		framebuffer0: framebuffer@90001000 {
++			compatible = "simple-framebuffer";
++			reg = <0x0 0x90001000 0x0 (1200 * 1920 * 3)>;
++			width = <1200>;
++			height = <1920>;
++			stride = <(1200 * 3)>;
++			format = "r8g8b8";
++
++			clocks = <&gcc GCC_MDSS_AHB_CLK>,
++				 <&gcc GCC_MDSS_AXI_CLK>,
++				 <&gcc GCC_MDSS_VSYNC_CLK>,
++				 <&gcc GCC_MDSS_MDP_CLK>,
++				 <&gcc GCC_MDSS_BYTE0_CLK>,
++				 <&gcc GCC_MDSS_PCLK0_CLK>,
++				 <&gcc GCC_MDSS_ESC0_CLK>;
++			power-domains = <&gcc MDSS_GDSC>;
++			status = "disabled";
++		};
++	};
++
++	reserved-memory {
++		framebuffer_mem: memory@90001000 {
++			reg = <0x0 0x90001000 0x0 (1200 * 1920 * 3)>;
++			no-map;
++		};
++
++		/* rest of the 20 MiB bootloader splash region */
++		reserved@90000000 {
++			reg = <0x0 0x90000000 0x0 0x1000>;
++			no-map;
++		};
++
++		reserved@90697000 {
++			reg = <0x0 0x90697000 0x0 0xd69000>;
++			no-map;
++		};
++
++
++		/*
++		 * The msm8937.dtsi rmtfs region (0x92100000 + 1.5 MiB) would overlap
++		 * Huawei's TrustZone log at 0x92200000; the modem learns the address
++		 * via QMI, so place it in the free area below instead.
++		 */
++		/delete-node/ rmtfs@92100000;
++
++		rmtfs@91e00000 {
++			compatible = "qcom,rmtfs-mem";
++			reg = <0x0 0x91e00000 0x0 0x180000>;
++			no-map;
++
++			qcom,client-id = <1>;
++		};
++
++		/* Huawei TrustZone log + TZ apps, must stay untouched */
++		reserved@92200000 {
++			reg = <0x0 0x92200000 0x0 0x1b00000>;
++			no-map;
++		};
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		pinctrl-0 = <&gpio_keys_default &hall_sensor_default>;
++		pinctrl-names = "default";
++
++		button-volup {
++			label = "Volume Up";
++			linux,code = <KEY_VOLUMEUP>;
++			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++		};
++
++		/* AK8789 hall sensor for the folio cover */
++		switch-hall-sensor {
++			label = "Hall Sensor";
++			linux,input-type = <EV_SW>;
++			linux,code = <SW_LID>;
++			gpios = <&tlmm 127 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++			linux,can-disable;
++			wakeup-source;
++		};
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		pinctrl-0 = <&gpio_leds_default>;
++		pinctrl-names = "default";
++
++		led-red {
++			gpios = <&tlmm 128 GPIO_ACTIVE_HIGH>;
++			color = <LED_COLOR_ID_RED>;
++			function = LED_FUNCTION_STATUS;
++		};
++
++		led-green {
++			gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
++			color = <LED_COLOR_ID_GREEN>;
++			function = LED_FUNCTION_CHARGING;
++		};
++	};
++
++	lcd_vci: regulator-lcd-vci {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_vci";
++		gpio = <&tlmm 33 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++		/* the LP8556 backlight IC hangs off these rails and loses its config otherwise */
++		regulator-always-on;
++		pinctrl-0 = <&lcd_power_default>;
++		pinctrl-names = "default";
++	};
++
++	lcd_iovcc: regulator-lcd-iovcc {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_iovcc";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		gpio = <&tlmm 38 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++		/* the LP8556 backlight IC hangs off these rails and loses its config otherwise */
++		regulator-always-on;
++		/* lcdkit: 30 ms after IOVCC before reset */
++		startup-delay-us = <30000>;
++	};
++
++	lcd_bl_en: regulator-lcd-bl-en {
++		compatible = "regulator-fixed";
++		regulator-name = "lcd_bl_en";
++		gpio = <&tlmm 50 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++		/* the LP8556 backlight IC hangs off these rails and loses its config otherwise */
++		regulator-always-on;
++	};
++
++	ts_vdd: regulator-ts-vdd {
++		compatible = "regulator-fixed";
++		regulator-name = "ts_vdd";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&tlmm 62 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++		startup-delay-us = <5000>;
++		pinctrl-0 = <&ts_power_default>;
++		pinctrl-names = "default";
++	};
++
++	ts_vddio: regulator-ts-vddio {
++		compatible = "regulator-fixed";
++		regulator-name = "ts_vddio";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		gpio = <&tlmm 17 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		regulator-boot-on;
++		startup-delay-us = <5000>;
++	};
++
++	/* Rear camera analog (2.8 V) and I/O (1.8 V) rails, switched by GPIOs */
++	cam_vana: regulator-cam-vana {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_vana";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&tlmm 132 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&pm8937_l22>;
++		pinctrl-0 = <&cam_rear_power_default>;
++		pinctrl-names = "default";
++	};
++
++	cam_vio: regulator-cam-vio {
++		compatible = "regulator-fixed";
++		regulator-name = "cam_vio";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		gpio = <&tlmm 133 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		vin-supply = <&pm8937_l6>;
++	};
++
++	vph_pwr: regulator-vph-pwr {
++		compatible = "regulator-fixed";
++		regulator-name = "vph_pwr";
++		regulator-min-microvolt = <3700000>;
++		regulator-max-microvolt = <3700000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
++};
++
++/*
++ * Huawei's modem image is 106 MiB (0x86800000-0x8d200000), larger than the
++ * generic ranges assume; let the dynamic firmware regions use the whole
++ * firmware hole up to 0x8ee00000 like the downstream layout does.
++ */
++/* Huawei's ADSP image is linked for this fixed address (Android: adsp_fw_region) */
++&adsp_mem {
++	/delete-property/ size;
++	/delete-property/ alignment;
++	/delete-property/ alloc-ranges;
++	reg = <0x0 0x8d200000 0x0 0x1500000>;
++};
++
++&gps_mem {
++	alloc-ranges = <0x0 0x86800000 0x0 0x9800000>;
++};
++
++&mba_mem {
++	alloc-ranges = <0x0 0x86800000 0x0 0x9800000>;
++};
++
++&venus_mem {
++	alloc-ranges = <0x0 0x86800000 0x0 0x9800000>;
++};
++
++/* Android: wcnss_fw_region */
++&wcnss_mem {
++	/delete-property/ size;
++	/delete-property/ alignment;
++	/delete-property/ alloc-ranges;
++	reg = <0x0 0x8e700000 0x0 0x700000>;
++};
++
++&adsp {
++	status = "okay";
++};
++
++&adsp_mem {
++	status = "okay";
++};
++
++&apr {
++	status = "okay";
++};
++
++/* BLSP1 QUP1 is not described in msm8937.dtsi; Huawei uses it for the backlight IC */
++&soc {
++	blsp1_i2c1: i2c@78b5000 {
++		compatible = "qcom,i2c-qup-v2.2.1";
++		reg = <0x078b5000 0x600>;
++		interrupts = <GIC_SPI 95 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&gcc MSM8937_GCC_BLSP1_QUP1_I2C_APPS_CLK>,
++			 <&gcc GCC_BLSP1_AHB_CLK>;
++		clock-names = "core", "iface";
++		dmas = <&blsp1_dma 4>,
++		       <&blsp1_dma 5>;
++		dma-names = "tx", "rx";
++		pinctrl-0 = <&blsp1_i2c1_default>;
++		pinctrl-1 = <&blsp1_i2c1_sleep>;
++		pinctrl-names = "default", "sleep";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		status = "disabled";
++	};
++};
++
++&camss {
++	vdda-supply = <&pm8937_l2>;
++	status = "okay";
++
++	ports {
++		port@0 {
++			reg = <0>;
++
++			csiphy0_ep: endpoint {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&rear_cam_ep>;
++			};
++		};
++
++		port@1 {
++			reg = <1>;
++
++			csiphy1_ep: endpoint {
++				clock-lanes = <7>;
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&front_cam_ep>;
++			};
++		};
++	};
++};
++
++&cci {
++	pinctrl-0 = <&cci0_default>, <&cci1_default>;
++	pinctrl-names = "default";
++	status = "okay";
++};
++
++/* Rear camera: Hynix Hi-846 8 MP ("hi846_synology_1p0j0_pad"), CSIPHY0, I2C 0x23 (AF actuator at 0x0c) */
++&cci_i2c0 {
++	camera-sensor@23 {
++		compatible = "hynix,hi846";
++		reg = <0x23>;
++
++		clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
++		assigned-clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
++		assigned-clock-rates = <24000000>;
++
++		pinctrl-0 = <&cam_rear_default>, <&camss_mclk0_default>;
++		pinctrl-names = "default";
++
++		reset-gpios = <&tlmm 36 GPIO_ACTIVE_LOW>;
++		shutdown-gpios = <&tlmm 35 GPIO_ACTIVE_LOW>;
++
++		vddio-supply = <&cam_vio>;
++		vdda-supply = <&cam_vana>;
++		vddd-supply = <&pm8937_l23>;
++
++		orientation = <1>;
++		rotation = <270>;
++
++		port {
++			rear_cam_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				link-frequencies = /bits/ 64 <80000000 200000000>;
++				remote-endpoint = <&csiphy0_ep>;
++			};
++		};
++	};
++};
++
++/*
++ * Front camera, CSIPHY1: Hynix Hi-846 ("hi846_huaquan_h7b8_pad"), I2C
++ * address 0x21 (chip id verified). Shares the VANA/VIO switches with the
++ * rear camera.
++ */
++&cci_i2c1 {
++	camera-sensor@21 {
++		compatible = "hynix,hi846";
++		reg = <0x21>;
++
++		clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
++		assigned-clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
++		assigned-clock-rates = <24000000>;
++
++		pinctrl-0 = <&cam_front_default>, <&camss_mclk2_default>;
++		pinctrl-names = "default";
++
++		reset-gpios = <&tlmm 40 GPIO_ACTIVE_LOW>;
++
++		vddio-supply = <&cam_vio>;
++		vdda-supply = <&cam_vana>;
++		vddd-supply = <&pm8937_l23>;
++
++		orientation = <0>;
++		rotation = <90>;
++
++		port {
++			front_cam_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				link-frequencies = /bits/ 64 <80000000 200000000>;
++				remote-endpoint = <&csiphy1_ep>;
++			};
++		};
++	};
++};
++
++/*
++ * msm8937.dtsi only wires the idle state into the perf cluster (cpu4-7),
++ * which makes the PSCI cpuidle driver fail for every CPU, so no core ever
++ * leaves WFI. The power cluster supports the same standalone power collapse
++ * (downstream lpm-levels "pwr" cluster, spm-cpu-mode "pc", PSCI mode 3).
++ */
++&cpu0 {
++	cpu-idle-states = <&cpu_sleep_0>;
++};
++
++&cpu1 {
++	cpu-idle-states = <&cpu_sleep_0>;
++};
++
++&cpu2 {
++	cpu-idle-states = <&cpu_sleep_0>;
++};
++
++&cpu3 {
++	cpu-idle-states = <&cpu_sleep_0>;
++};
++
++&blsp1_i2c1 {
++	status = "okay";
++
++	backlight: backlight@2c {
++		compatible = "ti,lp8556";
++		reg = <0x2c>;
++
++		/* Values from Huawei's downstream lp8556 driver */
++		dev-ctrl = /bits/ 8 <0x87>;
++		init-brt = /bits/ 8 <0x80>;
++
++		power-supply = <&pm8937_l6>;
++		enable-supply = <&lcd_bl_en>;
++
++		rom-16h {
++			rom-addr = /bits/ 8 <0x16>;
++			rom-val = /bits/ 8 <0x0f>;
++		};
++
++		rom-a6h {
++			rom-addr = /bits/ 8 <0xa6>;
++			rom-val = /bits/ 8 <0x40>;
++		};
++
++		rom-a0h {
++			rom-addr = /bits/ 8 <0xa0>;
++			rom-val = /bits/ 8 <0xff>;
++		};
++
++		rom-a1h {
++			rom-addr = /bits/ 8 <0xa1>;
++			rom-val = /bits/ 8 <0x3f>;
++		};
++
++		rom-a5h {
++			rom-addr = /bits/ 8 <0xa5>;
++			rom-val = /bits/ 8 <0x2b>;
++		};
++	};
++};
++
++&blsp1_i2c2 {
++	status = "okay";
++
++	/*
++	 * Two TI TAS2560 class-D speaker amplifiers (left/right) on PRIMARY_MI2S.
++	 * No mainline driver yet; nodes are kept disabled until one exists.
++	 */
++	speaker_amp_l: audio-codec@4c {
++		compatible = "ti,tas2560";
++		reg = <0x4c>;
++		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&pm8937_l6>;
++		pinctrl-0 = <&speaker_amp_default>;
++		pinctrl-names = "default";
++		#sound-dai-cells = <0>;
++		sound-name-prefix = "Speaker L";
++		ti,channel = <0>;
++	};
++
++	speaker_amp_r: audio-codec@4f {
++		compatible = "ti,tas2560";
++		reg = <0x4f>;
++		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&pm8937_l6>;
++		#sound-dai-cells = <0>;
++		sound-name-prefix = "Speaker R";
++		ti,channel = <1>;
++	};
++};
++
++&blsp1_i2c3 {
++	status = "okay";
++
++	/*
++	 * The touchscreen controller depends on the display module.
++	 * lk2nd enables the matching node based on the detected panel.
++	 */
++	/* Novatek NT36xxx-family "hybrid" controller (downstream: novatek_hybrid / NVTtouch_207) */
++	touchscreen@62 {
++		compatible = "novatek,nt36525-i2c";
++		reg = <0x62>;
++
++		interrupts-extended = <&tlmm 65 IRQ_TYPE_EDGE_RISING>;
++		/*
++		 * The nt36xxx driver requests the line as GPIOD_OUT_HIGH and never
++		 * releases it, i.e. "high" must be the running (not reset) level.
++		 */
++		reset-gpios = <&tlmm 64 GPIO_ACTIVE_HIGH>;
++
++		vdd-supply = <&ts_vdd>;
++		vio-supply = <&ts_vddio>;
++
++		pinctrl-0 = <&ts_int_rst_default>;
++		pinctrl-names = "default";
++
++		touchscreen-size-x = <1200>;
++		touchscreen-size-y = <1920>;
++	};
++
++	touchscreen@48 {
++		compatible = "himax,hx852es";
++		reg = <0x48>;
++
++		interrupts-extended = <&tlmm 65 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
++
++		vcca-supply = <&ts_vdd>;
++		vccd-supply = <&ts_vddio>;
++
++		pinctrl-0 = <&ts_int_rst_default>;
++		pinctrl-names = "default";
++
++		touchscreen-size-x = <1200>;
++		touchscreen-size-y = <1920>;
++
++		status = "disabled";
++	};
++};
++
++&blsp1_uart2 {
++	status = "okay";
++};
++
++&gps_mem {
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++&ipa {
++	status = "okay";
++};
++
++&lpass_codec {
++	status = "okay";
++};
++
++&mba_mem {
++	status = "okay";
++};
++
++&mdss {
++	status = "okay";
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&pm8937_l2>;
++	vddio-supply = <&pm8937_l6>;
++
++	status = "okay";
++
++	panel: panel@0 {
++		reg = <0>;
++
++		reset-gpios = <&tlmm 1 GPIO_ACTIVE_LOW>;
++		vci-supply = <&lcd_vci>;
++		iovcc-supply = <&lcd_iovcc>;
++		backlight = <&backlight>;
++
++		pinctrl-0 = <&lcd_reset_default>;
++		pinctrl-names = "default";
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	data-lanes = <0 1 2 3>;
++	remote-endpoint = <&panel_in>;
++};
++
++&mdss_dsi0_phy {
++	vddio-supply = <&pm8937_l6>;
++	qcom,dsi-phy-regulator-ldo-mode;
++
++	status = "okay";
++};
++
++&memshare {
++	status = "okay";
++};
++
++&modem {
++	mss-supply = <&pm8937_s1>;
++	pll-supply = <&pm8937_l7>;
++	status = "okay";
++};
++
++&mpss_mem {
++	reg = <0x0 0x86800000 0x0 0x6a00000>;
++	status = "okay";
++};
++
++&pm8937_resin {
++	linux,code = <KEY_VOLUMEDOWN>;
++	status = "okay";
++};
++
++&pm8937_spmi_regulators {
++	/* PM8937 S5 + S6 = VDD_APC supply */
++	pm8937_s5: s5 {
++		regulator-min-microvolt = <1050000>;
++		regulator-max-microvolt = <1350000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
++};
++
++&pmi8950_fg {
++	power-supplies = <&pmi8950_smbcharger>;
++	status = "okay";
++};
++
++&pmi8950_haptics {
++	qcom,actuator-type = <HAP_TYPE_ERM>;
++	qcom,brake-pattern = <0x3 0x3 0x0 0x0>;
++	qcom,wave-play-rate-us = <5263>;
++	qcom,wave-shape = <HAP_WAVE_SQUARE>;
++	qcom,vmax-millivolt = <3200>;
++
++	status = "okay";
++};
++
++&pmi8950_smbcharger {
++	status = "okay";
++};
++
++/* Huawei moved the QSEECOM region: 0x85b00000, 13 MiB */
++&qseecom_mem {
++	reg = <0x0 0x85b00000 0x0 0xd00000>;
++};
++
++&rpm_requests {
++	regulators-0 {
++		compatible = "qcom,rpm-pm8937-regulators";
++
++		vdd_s1-supply = <&vph_pwr>;
++		vdd_s2-supply = <&vph_pwr>;
++		vdd_s3-supply = <&vph_pwr>;
++		vdd_s4-supply = <&vph_pwr>;
++
++		vdd_l1_l19-supply = <&pm8937_s3>;
++		vdd_l2_l23-supply = <&pm8937_s3>;
++		vdd_l3-supply = <&pm8937_s3>;
++		vdd_l4_l5_l6_l7_l16-supply = <&pm8937_s4>;
++		vdd_l8_l11_l12_l17_l22-supply = <&vph_pwr>;
++		vdd_l9_l10_l13_l14_l15_l18-supply = <&vph_pwr>;
++
++		pm8937_s1: s1 {
++			regulator-min-microvolt = <1000000>;
++			regulator-max-microvolt = <1225000>;
++		};
++
++		/* S2: VDD_CX */
++
++		pm8937_s3: s3 {
++			regulator-min-microvolt = <1300000>;
++			regulator-max-microvolt = <1300000>;
++		};
++
++		pm8937_s4: s4 {
++			regulator-min-microvolt = <2050000>;
++			regulator-max-microvolt = <2050000>;
++		};
++
++		pm8937_l2: l2 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++		};
++
++		/* L3: VDD_MX */
++
++		pm8937_l5: l5 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		pm8937_l6: l6 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-always-on;
++		};
++
++		pm8937_l7: l7 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		pm8937_l8: l8 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++		};
++
++		pm8937_l9: l9 {
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3300000>;
++		};
++
++		pm8937_l10: l10 {
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-always-on;
++		};
++
++		pm8937_l11: l11 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++			regulator-allow-set-load;
++			regulator-system-load = <200000>;
++		};
++
++		pm8937_l12: l12 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2950000>;
++		};
++
++		pm8937_l13: l13 {
++			regulator-min-microvolt = <3075000>;
++			regulator-max-microvolt = <3075000>;
++		};
++
++		pm8937_l14: l14 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3300000>;
++		};
++
++		pm8937_l15: l15 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3300000>;
++		};
++
++		pm8937_l16: l16 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		pm8937_l17: l17 {
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2900000>;
++		};
++
++		pm8937_l19: l19 {
++			regulator-min-microvolt = <1225000>;
++			regulator-max-microvolt = <1350000>;
++		};
++
++		pm8937_l22: l22 {
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++		};
++
++		pm8937_l23: l23 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++		};
++	};
++};
++
++/* eMMC */
++&sdhc_1 {
++	vmmc-supply = <&pm8937_l8>;
++	vqmmc-supply = <&pm8937_l5>;
++	status = "okay";
++};
++
++/* microSD */
++&sdhc_2 {
++	cd-gpios = <&tlmm 67 GPIO_ACTIVE_HIGH>;
++	vmmc-supply = <&pm8937_l11>;
++	vqmmc-supply = <&pm8937_l12>;
++	pinctrl-0 = <&sdc2_default &sdc2_cd_default>;
++	pinctrl-1 = <&sdc2_sleep &sdc2_cd_default>;
++	pinctrl-names = "default", "sleep";
++	status = "okay";
++};
++
++&sleep_clk {
++	clock-frequency = <32768>;
++};
++
++&q6afedai {
++	dai@127 {
++		reg = <QUINARY_MI2S_RX>;
++		qcom,sd-lines = <0>;
++	};
++};
++
++&sound {
++	pinctrl-0 = <&cdc_pdm_lines_default &pri_mi2s_default &pri_mi2s_ws_default>;
++	pinctrl-1 = <&cdc_pdm_lines_sleep &pri_mi2s_sleep &pri_mi2s_ws_sleep>;
++	pinctrl-names = "default", "sleep";
++
++	audio-routing =
++		"AMIC1", "MIC BIAS External1",
++		"AMIC2", "MIC BIAS Internal2",
++		"Speaker L ASI1", "QUIN_MI2S_RX",
++		"Speaker R ASI1", "QUIN_MI2S_RX",
++		"MM_DL1", "MultiMedia1 Playback",
++		"MM_DL3", "MultiMedia3 Playback",
++		"MM_DL4", "MultiMedia4 Playback",
++		"MultiMedia2 Capture", "MM_UL2";
++
++	status = "okay";
++
++	/* Two TAS2560 amplifiers on the external MI2S lines (AFE "quinary") */
++	quinary-mi2s-dai-link {
++		link-name = "Quinary MI2S";
++		cpu {
++			sound-dai = <&q6afedai QUINARY_MI2S_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++
++		codec {
++			sound-dai = <&speaker_amp_l>, <&speaker_amp_r>;
++		};
++	};
++};
++
++&tlmm {
++	gpio-reserved-ranges = <20 4>;
++
++	blsp1_i2c1_default: blsp1-i2c1-default-state {
++		pins = "gpio2", "gpio3";
++		function = "blsp_i2c1";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	blsp1_i2c1_sleep: blsp1-i2c1-sleep-state {
++		pins = "gpio2", "gpio3";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_rear_default: cam-rear-default-state {
++		pins = "gpio35", "gpio36";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_front_default: cam-front-default-state {
++		pins = "gpio40";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	cam_rear_power_default: cam-rear-power-default-state {
++		pins = "gpio132", "gpio133";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	gpio_keys_default: gpio-keys-default-state {
++		pins = "gpio91";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	gpio_leds_default: gpio-leds-default-state {
++		pins = "gpio125", "gpio128";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	hall_sensor_default: hall-sensor-default-state {
++		pins = "gpio127";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	lcd_power_default: lcd-power-default-state {
++		pins = "gpio33", "gpio38", "gpio50";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	lcd_reset_default: lcd-reset-default-state {
++		pins = "gpio1";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	pri_mi2s_default: pri-mi2s-default-state {
++		pins = "gpio85", "gpio86", "gpio88";
++		function = "pri_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	pri_mi2s_ws_default: pri-mi2s-ws-default-state {
++		pins = "gpio87";
++		function = "pri_mi2s_ws";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	pri_mi2s_sleep: pri-mi2s-sleep-state {
++		pins = "gpio85", "gpio86", "gpio88";
++		function = "pri_mi2s";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	pri_mi2s_ws_sleep: pri-mi2s-ws-sleep-state {
++		pins = "gpio87";
++		function = "pri_mi2s_ws";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	sdc2_cd_default: sdc2-cd-default-state {
++		pins = "gpio67";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
++	speaker_amp_default: speaker-amp-default-state {
++		pins = "gpio19";
++		function = "gpio";
++		drive-strength = <6>;
++		bias-pull-up;
++	};
++
++	ts_int_rst_default: ts-int-rst-default-state {
++		pins = "gpio64", "gpio65";
++		function = "gpio";
++		drive-strength = <6>;
++		bias-disable;
++	};
++
++	ts_power_default: ts-power-default-state {
++		pins = "gpio17", "gpio62";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++&usb {
++	dr_mode = "otg";
++	extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>;
++	vbus-supply = <&otg_vbus>;
++	status = "okay";
++};
++
++&usb_hs_phy {
++	vdd-supply = <&pm8937_l2>;
++	vdda1p8-supply = <&pm8937_l7>;
++	vdda3p3-supply = <&pm8937_l13>;
++	status = "okay";
++};
++
++&venus {
++	status = "okay";
++};
++
++&venus_mem {
++	status = "okay";
++};
++
++&wcd_codec {
++	qcom,hphl-jack-type-normally-open;
++	qcom,mbhc-vthreshold-high = <87 120 215 475 500>;
++	qcom,mbhc-vthreshold-low = <87 120 210 450 485>;
++	qcom,micbias2-ext-cap;
++
++	vdd-cdc-io-supply = <&pm8937_l5>;
++	vdd-cdc-tx-rx-cx-supply = <&pm8937_s4>;
++	vdd-micbias-supply = <&pm8937_l13>;
++	status = "okay";
++};
++
++&wcnss {
++	vddpx-supply = <&pm8937_l5>;
++	status = "okay";
++};
++
++&wcnss_iris {
++	compatible = "qcom,wcn3680";
++	vddxo-supply = <&pm8937_l7>;
++	vddrfa-supply = <&pm8937_l19>;
++	vddpa-supply = <&pm8937_l9>;
++	vdddig-supply = <&pm8937_l5>;
++};
++
++&wcnss_mem {
++	status = "okay";
++};
++
++&xo_board {
++	clock-frequency = <19200000>;
++};
+diff --git a/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts b/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts
+new file mode 100644
+index 000000000..f8e90dda4
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Huawei MediaPad M3 Lite 8 (CPN-L03 / CPN-L09 / CPN-W09 / CPN-AL00)
++ *
++ * Copyright (c) 2026
++ */
++
++/dts-v1/;
++
++#include "msm8940-huawei-bach.dtsi"
++
++/ {
++	model = "Huawei MediaPad M3 Lite 8 (CPN)";
++	compatible = "huawei,cpn", "qcom,msm8940";
++
++	qcom,msm-id = <QCOM_ID_MSM8940 0>;
++	qcom,board-id = <0x1f77 0>,	/* CPN-L03 */
++			<0x1f78 0>,	/* CPN-L09 */
++			<0x1f75 0>,	/* CPN-W09 */
++			<0x1f74 0>;	/* CPN-AL00 */
++
++	/* HB3080G1EBC: 4800 mAh, 4.35 V */
++	battery: battery {
++		compatible = "simple-battery";
++
++		charge-full-design-microamp-hours = <4800000>;
++		constant-charge-current-max-microamp = <2000000>;
++		voltage-min-design-microvolt = <3250000>;
++		voltage-max-design-microvolt = <4350000>;
++	};
++};
++
++&panel {
++	/*
++	 * 8.0" 1200x1920 Novatek NT51021 panel from INX or AUO.
++	 * lk2nd prepends the vendor-specific compatible of the detected module
++	 * (huawei,cpn-nt51021-inx / huawei,cpn-nt51021-auo / huawei,cpn-nt51021b-auo).
++	 */
++	compatible = "huawei,cpn-panel";
++};
++
++&pmi8950_fg {
++	monitored-battery = <&battery>;
++};
++
++&pmi8950_smbcharger {
++	monitored-battery = <&battery>;
++};
++
++&sound {
++	model = "huawei-cpn";
++};
+diff --git a/drivers/gpu/drm/panel/msm89x7-generated/Kconfig b/drivers/gpu/drm/panel/msm89x7-generated/Kconfig
+index 810998b7b..c4d41ea5e 100644
+--- a/drivers/gpu/drm/panel/msm89x7-generated/Kconfig
++++ b/drivers/gpu/drm/panel/msm89x7-generated/Kconfig
+@@ -162,3 +162,15 @@ config DRM_PANEL_XIAOMI_UGGLITE_OTM1901A_TM
+ 	default DRM_PANEL_MSM89X7_GENERATED
+ 
+ endmenu
++
++config DRM_PANEL_HUAWEI_CPN_NT51021_INX
++	tristate "Huawei CPN NT51021 INX"
++	default DRM_PANEL_MSM89X7_GENERATED
++
++config DRM_PANEL_HUAWEI_CPN_NT51021_AUO
++	tristate "Huawei CPN NT51021 AUO"
++	default DRM_PANEL_MSM89X7_GENERATED
++
++config DRM_PANEL_HUAWEI_CPN_NT51021_AUOB
++	tristate "Huawei CPN NT51021 AUO B"
++	default DRM_PANEL_MSM89X7_GENERATED
+diff --git a/drivers/gpu/drm/panel/msm89x7-generated/Makefile b/drivers/gpu/drm/panel/msm89x7-generated/Makefile
+index 8072c8f07..60d524166 100644
+--- a/drivers/gpu/drm/panel/msm89x7-generated/Makefile
++++ b/drivers/gpu/drm/panel/msm89x7-generated/Makefile
+@@ -37,3 +37,6 @@ obj-$(CONFIG_DRM_PANEL_XIAOMI_SANTONI_ILI9881C_EBBG) += panel-xiaomi-santoni-ili
+ obj-$(CONFIG_DRM_PANEL_XIAOMI_UGGLITE_ILI9881C_SC) += panel-xiaomi-ugglite-ili9881c-sc.o
+ obj-$(CONFIG_DRM_PANEL_XIAOMI_UGGLITE_OTM1901A_HX) += panel-xiaomi-ugglite-otm1901a-hx.o
+ obj-$(CONFIG_DRM_PANEL_XIAOMI_UGGLITE_OTM1901A_TM) += panel-xiaomi-ugglite-otm1901a-tm.o
++obj-$(CONFIG_DRM_PANEL_HUAWEI_CPN_NT51021_INX) += panel-huawei-cpn-nt51021-inx.o
++obj-$(CONFIG_DRM_PANEL_HUAWEI_CPN_NT51021_AUO) += panel-huawei-cpn-nt51021-auo.o
++obj-$(CONFIG_DRM_PANEL_HUAWEI_CPN_NT51021_AUOB) += panel-huawei-cpn-nt51021-auob.o
+diff --git a/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auo.c b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auo.c
+new file mode 100644
+index 000000000..aac58427a
+--- /dev/null
++++ b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auo.c
+@@ -0,0 +1,251 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (c) 2026 Huawei MediaPad M3 Lite 8 mainline port
++// Generated with linux-mdss-dsi-panel-driver-generator from the Huawei lcdkit
++// device tree of the MediaPad M3 Lite 8 (CPN)
++
++#include <linux/delay.h>
++#include <linux/of.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/regulator/consumer.h>
++
++#include <video/mipi_display.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++struct huawei_cpn_nt51021_auo {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++};
++
++static const struct regulator_bulk_data huawei_cpn_nt51021_auo_supplies[] = {
++	{ .supply = "vci" },
++	{ .supply = "iovcc" },
++};
++
++static inline
++struct huawei_cpn_nt51021_auo *to_huawei_cpn_nt51021_auo(struct drm_panel *panel)
++{
++	return container_of_const(panel, struct huawei_cpn_nt51021_auo, panel);
++}
++
++static void huawei_cpn_nt51021_auo_reset(struct huawei_cpn_nt51021_auo *ctx)
++{
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++}
++
++static int huawei_cpn_nt51021_auo_on(struct huawei_cpn_nt51021_auo *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_usleep_range(&dsi_ctx, 6000, 7000);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x01, 0x00);
++	mipi_dsi_msleep(&dsi_ctx, 24);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa1, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa2, 0xf9);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa3, 0xf2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa4, 0xed);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa5, 0xe5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa6, 0xdf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa7, 0xde);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa8, 0xda);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0xd3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xaa, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb4, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb5, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb6, 0x29);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xad, 0x06);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x94, 0xb8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x95, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x96, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x90, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x11);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0x4b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x00);
++	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_auo_off(struct huawei_cpn_nt51021_auo *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x10, 0x00);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_auo_prepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_auo *ctx = to_huawei_cpn_nt51021_auo(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(huawei_cpn_nt51021_auo_supplies), ctx->supplies);
++	if (ret < 0) {
++		dev_err(dev, "Failed to enable regulators: %d\n", ret);
++		return ret;
++	}
++
++	msleep(30);
++	huawei_cpn_nt51021_auo_reset(ctx);
++
++	ret = huawei_cpn_nt51021_auo_on(ctx);
++	if (ret < 0) {
++		dev_err(dev, "Failed to initialize panel: %d\n", ret);
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_auo_supplies), ctx->supplies);
++		return ret;
++	}
++
++	return 0;
++}
++
++static int huawei_cpn_nt51021_auo_unprepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_auo *ctx = to_huawei_cpn_nt51021_auo(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = huawei_cpn_nt51021_auo_off(ctx);
++	if (ret < 0)
++		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_auo_supplies), ctx->supplies);
++
++	return 0;
++}
++
++static const struct drm_display_mode huawei_cpn_nt51021_auo_mode = {
++	.clock = (1200 + 64 + 4 + 36) * (1920 + 106 + 2 + 26) * 60 / 1000,
++	.hdisplay = 1200,
++	.hsync_start = 1200 + 64,
++	.hsync_end = 1200 + 64 + 4,
++	.htotal = 1200 + 64 + 4 + 36,
++	.vdisplay = 1920,
++	.vsync_start = 1920 + 106,
++	.vsync_end = 1920 + 106 + 2,
++	.vtotal = 1920 + 106 + 2 + 26,
++	.width_mm = 108,
++	.height_mm = 173,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int huawei_cpn_nt51021_auo_get_modes(struct drm_panel *panel,
++						      struct drm_connector *connector)
++{
++	return drm_connector_helper_get_modes_fixed(connector, &huawei_cpn_nt51021_auo_mode);
++}
++
++static const struct drm_panel_funcs huawei_cpn_nt51021_auo_panel_funcs = {
++	.prepare = huawei_cpn_nt51021_auo_prepare,
++	.unprepare = huawei_cpn_nt51021_auo_unprepare,
++	.get_modes = huawei_cpn_nt51021_auo_get_modes,
++};
++
++static int huawei_cpn_nt51021_auo_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct huawei_cpn_nt51021_auo *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct huawei_cpn_nt51021_auo, panel,
++				   &huawei_cpn_nt51021_auo_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	ret = devm_regulator_bulk_get_const(dev,
++					    ARRAY_SIZE(huawei_cpn_nt51021_auo_supplies),
++					    huawei_cpn_nt51021_auo_supplies,
++					    &ctx->supplies);
++	if (ret < 0)
++		return ret;
++
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "Failed to get reset-gpios\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
++			  MIPI_DSI_MODE_VIDEO_HSE;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to get backlight\n");
++
++	drm_panel_add(&ctx->panel);
++
++	ret = mipi_dsi_attach(dsi);
++	if (ret < 0) {
++		drm_panel_remove(&ctx->panel);
++		return dev_err_probe(dev, ret, "Failed to attach to DSI host\n");
++	}
++
++	return 0;
++}
++
++static void huawei_cpn_nt51021_auo_remove(struct mipi_dsi_device *dsi)
++{
++	struct huawei_cpn_nt51021_auo *ctx = mipi_dsi_get_drvdata(dsi);
++	int ret;
++
++	ret = mipi_dsi_detach(dsi);
++	if (ret < 0)
++		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
++
++	drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id huawei_cpn_nt51021_auo_of_match[] = {
++	{ .compatible = "huawei,cpn-nt51021-auo" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, huawei_cpn_nt51021_auo_of_match);
++
++static struct mipi_dsi_driver huawei_cpn_nt51021_auo_driver = {
++	.probe = huawei_cpn_nt51021_auo_probe,
++	.remove = huawei_cpn_nt51021_auo_remove,
++	.driver = {
++		.name = "panel-huawei-cpn-nt51021-auo",
++		.of_match_table = huawei_cpn_nt51021_auo_of_match,
++	},
++};
++module_mipi_dsi_driver(huawei_cpn_nt51021_auo_driver);
++
++MODULE_AUTHOR("linux-mdss-dsi-panel-driver-generator");
++MODULE_DESCRIPTION("DRM driver for AUO_NT51021 8P0 VIDEO TFT 1200 x 1920");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auob.c b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auob.c
+new file mode 100644
+index 000000000..d122015c1
+--- /dev/null
++++ b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-auob.c
+@@ -0,0 +1,251 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (c) 2026 Huawei MediaPad M3 Lite 8 mainline port
++// Generated with linux-mdss-dsi-panel-driver-generator from the Huawei lcdkit
++// device tree of the MediaPad M3 Lite 8 (CPN)
++
++#include <linux/delay.h>
++#include <linux/of.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/regulator/consumer.h>
++
++#include <video/mipi_display.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++struct huawei_cpn_nt51021_auob {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++};
++
++static const struct regulator_bulk_data huawei_cpn_nt51021_auob_supplies[] = {
++	{ .supply = "vci" },
++	{ .supply = "iovcc" },
++};
++
++static inline
++struct huawei_cpn_nt51021_auob *to_huawei_cpn_nt51021_auob(struct drm_panel *panel)
++{
++	return container_of_const(panel, struct huawei_cpn_nt51021_auob, panel);
++}
++
++static void huawei_cpn_nt51021_auob_reset(struct huawei_cpn_nt51021_auob *ctx)
++{
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++}
++
++static int huawei_cpn_nt51021_auob_on(struct huawei_cpn_nt51021_auob *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_usleep_range(&dsi_ctx, 6000, 7000);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x01, 0x00);
++	mipi_dsi_msleep(&dsi_ctx, 24);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa1, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa2, 0xf9);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa3, 0xf2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa4, 0xed);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa5, 0xe5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa6, 0xdf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa7, 0xde);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa8, 0xda);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0xd3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xaa, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb4, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb5, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb6, 0x29);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xad, 0x06);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x94, 0xb8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x95, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x96, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x90, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x11);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0x4b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x00);
++	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_auob_off(struct huawei_cpn_nt51021_auob *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x10, 0x00);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_auob_prepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_auob *ctx = to_huawei_cpn_nt51021_auob(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(huawei_cpn_nt51021_auob_supplies), ctx->supplies);
++	if (ret < 0) {
++		dev_err(dev, "Failed to enable regulators: %d\n", ret);
++		return ret;
++	}
++
++	msleep(30);
++	huawei_cpn_nt51021_auob_reset(ctx);
++
++	ret = huawei_cpn_nt51021_auob_on(ctx);
++	if (ret < 0) {
++		dev_err(dev, "Failed to initialize panel: %d\n", ret);
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_auob_supplies), ctx->supplies);
++		return ret;
++	}
++
++	return 0;
++}
++
++static int huawei_cpn_nt51021_auob_unprepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_auob *ctx = to_huawei_cpn_nt51021_auob(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = huawei_cpn_nt51021_auob_off(ctx);
++	if (ret < 0)
++		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_auob_supplies), ctx->supplies);
++
++	return 0;
++}
++
++static const struct drm_display_mode huawei_cpn_nt51021_auob_mode = {
++	.clock = (1200 + 64 + 4 + 36) * (1920 + 106 + 2 + 26) * 60 / 1000,
++	.hdisplay = 1200,
++	.hsync_start = 1200 + 64,
++	.hsync_end = 1200 + 64 + 4,
++	.htotal = 1200 + 64 + 4 + 36,
++	.vdisplay = 1920,
++	.vsync_start = 1920 + 106,
++	.vsync_end = 1920 + 106 + 2,
++	.vtotal = 1920 + 106 + 2 + 26,
++	.width_mm = 108,
++	.height_mm = 173,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int huawei_cpn_nt51021_auob_get_modes(struct drm_panel *panel,
++						       struct drm_connector *connector)
++{
++	return drm_connector_helper_get_modes_fixed(connector, &huawei_cpn_nt51021_auob_mode);
++}
++
++static const struct drm_panel_funcs huawei_cpn_nt51021_auob_panel_funcs = {
++	.prepare = huawei_cpn_nt51021_auob_prepare,
++	.unprepare = huawei_cpn_nt51021_auob_unprepare,
++	.get_modes = huawei_cpn_nt51021_auob_get_modes,
++};
++
++static int huawei_cpn_nt51021_auob_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct huawei_cpn_nt51021_auob *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct huawei_cpn_nt51021_auob, panel,
++				   &huawei_cpn_nt51021_auob_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	ret = devm_regulator_bulk_get_const(dev,
++					    ARRAY_SIZE(huawei_cpn_nt51021_auob_supplies),
++					    huawei_cpn_nt51021_auob_supplies,
++					    &ctx->supplies);
++	if (ret < 0)
++		return ret;
++
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "Failed to get reset-gpios\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
++			  MIPI_DSI_MODE_VIDEO_HSE;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to get backlight\n");
++
++	drm_panel_add(&ctx->panel);
++
++	ret = mipi_dsi_attach(dsi);
++	if (ret < 0) {
++		drm_panel_remove(&ctx->panel);
++		return dev_err_probe(dev, ret, "Failed to attach to DSI host\n");
++	}
++
++	return 0;
++}
++
++static void huawei_cpn_nt51021_auob_remove(struct mipi_dsi_device *dsi)
++{
++	struct huawei_cpn_nt51021_auob *ctx = mipi_dsi_get_drvdata(dsi);
++	int ret;
++
++	ret = mipi_dsi_detach(dsi);
++	if (ret < 0)
++		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
++
++	drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id huawei_cpn_nt51021_auob_of_match[] = {
++	{ .compatible = "huawei,cpn-nt51021-auob" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, huawei_cpn_nt51021_auob_of_match);
++
++static struct mipi_dsi_driver huawei_cpn_nt51021_auob_driver = {
++	.probe = huawei_cpn_nt51021_auob_probe,
++	.remove = huawei_cpn_nt51021_auob_remove,
++	.driver = {
++		.name = "panel-huawei-cpn-nt51021-auob",
++		.of_match_table = huawei_cpn_nt51021_auob_of_match,
++	},
++};
++module_mipi_dsi_driver(huawei_cpn_nt51021_auob_driver);
++
++MODULE_AUTHOR("linux-mdss-dsi-panel-driver-generator");
++MODULE_DESCRIPTION("DRM driver for AUO_NT51021B 8P0 VIDEO TFT 1200 x 1920");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-inx.c b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-inx.c
+new file mode 100644
+index 000000000..a13e87d88
+--- /dev/null
++++ b/drivers/gpu/drm/panel/msm89x7-generated/panel-huawei-cpn-nt51021-inx.c
+@@ -0,0 +1,454 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (c) 2026 Huawei MediaPad M3 Lite 8 mainline port
++// Generated with linux-mdss-dsi-panel-driver-generator from the Huawei lcdkit
++// device tree of the MediaPad M3 Lite 8 (CPN)
++
++#include <linux/delay.h>
++#include <linux/of.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/regulator/consumer.h>
++
++#include <video/mipi_display.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++struct huawei_cpn_nt51021_inx {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++};
++
++static const struct regulator_bulk_data huawei_cpn_nt51021_inx_supplies[] = {
++	{ .supply = "vci" },
++	{ .supply = "iovcc" },
++};
++
++static inline
++struct huawei_cpn_nt51021_inx *to_huawei_cpn_nt51021_inx(struct drm_panel *panel)
++{
++	return container_of_const(panel, struct huawei_cpn_nt51021_inx, panel);
++}
++
++static void huawei_cpn_nt51021_inx_reset(struct huawei_cpn_nt51021_inx *ctx)
++{
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	usleep_range(5000, 6000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(5000, 6000);
++}
++
++static int huawei_cpn_nt51021_inx_on(struct huawei_cpn_nt51021_inx *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_usleep_range(&dsi_ctx, 6000, 7000);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x01, 0x00);
++	mipi_dsi_msleep(&dsi_ctx, 24);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa1, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa2, 0xf9);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa3, 0xf2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa4, 0xed);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa5, 0xe8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa6, 0xe1);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa7, 0xde);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa8, 0xda);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0xd3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xaa, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb4, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb5, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb6, 0x29);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xad, 0x06);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x94, 0xb8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x95, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9a, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x96, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x90, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x11);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0x4b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8c, 0x04);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfd, 0x53);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfa, 0x0e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x11);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc0, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc1, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc2, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc3, 0x17);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc4, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc5, 0x2a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc6, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc7, 0x38);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc8, 0x3e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc9, 0x8d);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xca, 0x8d);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcb, 0xa0);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcc, 0xaf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcd, 0xb3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xce, 0xac);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcf, 0xaf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd0, 0xad);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd1, 0xb1);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd2, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd3, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd4, 0xcf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5, 0x6b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd6, 0x70);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd7, 0x73);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd8, 0x7c);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd9, 0x80);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xda, 0x89);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdb, 0x95);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdc, 0xb3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdd, 0xb4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xde, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe0, 0x39);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe1, 0x3a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe2, 0x44);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe3, 0x4e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe4, 0x5b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe5, 0x65);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe6, 0x6b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe7, 0x71);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe8, 0x77);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe9, 0xd7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0xd4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xeb, 0xeb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xec, 0xfc);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xed, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xee, 0xf9);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xef, 0xfb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xf9);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xfd);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf2, 0x06);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf3, 0x1c);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf4, 0x1b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf5, 0x91);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf6, 0x96);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf7, 0x99);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf8, 0xa2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf9, 0xa7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfa, 0xad);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0xb1);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0xb3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfd, 0xb4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfe, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x2e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc0, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc1, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc2, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc3, 0x17);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc4, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc5, 0x2a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc6, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc7, 0x38);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc8, 0x3e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc9, 0x8d);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xca, 0x90);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcb, 0xa3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcc, 0xb2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcd, 0xb6);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xce, 0xb2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcf, 0xb5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd0, 0xb3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd1, 0xbf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd2, 0xce);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd3, 0xe7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd4, 0xec);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5, 0x7c);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd6, 0x82);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd7, 0x88);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd8, 0x90);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd9, 0x98);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xda, 0x9f);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdb, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdc, 0xc7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdd, 0xca);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xde, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe0, 0x39);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe1, 0x3a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe2, 0x44);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe3, 0x4e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe4, 0x5b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe5, 0x65);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe6, 0x6b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe7, 0x71);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe8, 0x77);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe9, 0xd7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0xd7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xeb, 0xee);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xec, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xed, 0x02);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xee, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xef, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf2, 0x19);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf3, 0x34);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf4, 0x38);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf5, 0xa2);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf6, 0xa8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf7, 0xae);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf8, 0xb6);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf9, 0xbf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfa, 0xc4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0xc7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0xc7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfd, 0xca);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfe, 0x50);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x2f);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0xcc);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x33);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc0, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc1, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc2, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc3, 0x17);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc4, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc5, 0x2a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc6, 0x32);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc7, 0x38);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc8, 0x3e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc9, 0x8d);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xca, 0x90);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcb, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcc, 0xb4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcd, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xce, 0xb8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcf, 0xbb);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd0, 0xbd);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd1, 0xcc);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd2, 0xdf);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd3, 0xfe);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd4, 0x08);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5, 0x90);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd6, 0x97);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd7, 0x9e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd8, 0xa8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd9, 0xb1);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xda, 0xbc);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdb, 0xd8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdc, 0xef);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdd, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xde, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x28);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe0, 0x39);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe1, 0x3a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe2, 0x44);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe3, 0x4e);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe4, 0x5b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe5, 0x65);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe6, 0x6b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe7, 0x71);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe8, 0x77);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe9, 0xd7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0xd7);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xeb, 0xf0);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xec, 0x02);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xed, 0x07);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xee, 0x05);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xef, 0x07);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x09);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x18);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf2, 0x2a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf3, 0x4b);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf4, 0x54);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf5, 0xb6);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf6, 0xbd);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf7, 0xc4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf8, 0xce);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf9, 0xd8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfa, 0xe1);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0xed);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0xef);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfd, 0xff);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfe, 0xf8);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x2f);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x83, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x00);
++	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_inx_off(struct huawei_cpn_nt51021_inx *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x10, 0x00);
++	mipi_dsi_usleep_range(&dsi_ctx, 5000, 6000);
++
++	return dsi_ctx.accum_err;
++}
++
++static int huawei_cpn_nt51021_inx_prepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_inx *ctx = to_huawei_cpn_nt51021_inx(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(huawei_cpn_nt51021_inx_supplies), ctx->supplies);
++	if (ret < 0) {
++		dev_err(dev, "Failed to enable regulators: %d\n", ret);
++		return ret;
++	}
++
++	msleep(30);
++	huawei_cpn_nt51021_inx_reset(ctx);
++
++	ret = huawei_cpn_nt51021_inx_on(ctx);
++	if (ret < 0) {
++		dev_err(dev, "Failed to initialize panel: %d\n", ret);
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_inx_supplies), ctx->supplies);
++		return ret;
++	}
++
++	return 0;
++}
++
++static int huawei_cpn_nt51021_inx_unprepare(struct drm_panel *panel)
++{
++	struct huawei_cpn_nt51021_inx *ctx = to_huawei_cpn_nt51021_inx(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = huawei_cpn_nt51021_inx_off(ctx);
++	if (ret < 0)
++		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	regulator_bulk_disable(ARRAY_SIZE(huawei_cpn_nt51021_inx_supplies), ctx->supplies);
++
++	return 0;
++}
++
++static const struct drm_display_mode huawei_cpn_nt51021_inx_mode = {
++	.clock = (1200 + 64 + 4 + 36) * (1920 + 102 + 2 + 22) * 60 / 1000,
++	.hdisplay = 1200,
++	.hsync_start = 1200 + 64,
++	.hsync_end = 1200 + 64 + 4,
++	.htotal = 1200 + 64 + 4 + 36,
++	.vdisplay = 1920,
++	.vsync_start = 1920 + 102,
++	.vsync_end = 1920 + 102 + 2,
++	.vtotal = 1920 + 102 + 2 + 22,
++	.width_mm = 108,
++	.height_mm = 173,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int huawei_cpn_nt51021_inx_get_modes(struct drm_panel *panel,
++						      struct drm_connector *connector)
++{
++	return drm_connector_helper_get_modes_fixed(connector, &huawei_cpn_nt51021_inx_mode);
++}
++
++static const struct drm_panel_funcs huawei_cpn_nt51021_inx_panel_funcs = {
++	.prepare = huawei_cpn_nt51021_inx_prepare,
++	.unprepare = huawei_cpn_nt51021_inx_unprepare,
++	.get_modes = huawei_cpn_nt51021_inx_get_modes,
++};
++
++static int huawei_cpn_nt51021_inx_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct huawei_cpn_nt51021_inx *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct huawei_cpn_nt51021_inx, panel,
++				   &huawei_cpn_nt51021_inx_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	ret = devm_regulator_bulk_get_const(dev,
++					    ARRAY_SIZE(huawei_cpn_nt51021_inx_supplies),
++					    huawei_cpn_nt51021_inx_supplies,
++					    &ctx->supplies);
++	if (ret < 0)
++		return ret;
++
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "Failed to get reset-gpios\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
++			  MIPI_DSI_MODE_VIDEO_HSE;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ret = drm_panel_of_backlight(&ctx->panel);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to get backlight\n");
++
++	drm_panel_add(&ctx->panel);
++
++	ret = mipi_dsi_attach(dsi);
++	if (ret < 0) {
++		drm_panel_remove(&ctx->panel);
++		return dev_err_probe(dev, ret, "Failed to attach to DSI host\n");
++	}
++
++	return 0;
++}
++
++static void huawei_cpn_nt51021_inx_remove(struct mipi_dsi_device *dsi)
++{
++	struct huawei_cpn_nt51021_inx *ctx = mipi_dsi_get_drvdata(dsi);
++	int ret;
++
++	ret = mipi_dsi_detach(dsi);
++	if (ret < 0)
++		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
++
++	drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id huawei_cpn_nt51021_inx_of_match[] = {
++	{ .compatible = "huawei,cpn-nt51021-inx" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, huawei_cpn_nt51021_inx_of_match);
++
++static struct mipi_dsi_driver huawei_cpn_nt51021_inx_driver = {
++	.probe = huawei_cpn_nt51021_inx_probe,
++	.remove = huawei_cpn_nt51021_inx_remove,
++	.driver = {
++		.name = "panel-huawei-cpn-nt51021-inx",
++		.of_match_table = huawei_cpn_nt51021_inx_of_match,
++	},
++};
++module_mipi_dsi_driver(huawei_cpn_nt51021_inx_driver);
++
++MODULE_AUTHOR("linux-mdss-dsi-panel-driver-generator");
++MODULE_DESCRIPTION("DRM driver for INX_NT51021 8P0 VIDEO TFT 1200 x 1920");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/iio/common/qcom_smgr/qcom_smgr.c b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+index 3c8f9c1b0..093d36535 100644
+--- a/drivers/iio/common/qcom_smgr/qcom_smgr.c
++++ b/drivers/iio/common/qcom_smgr/qcom_smgr.c
+@@ -51,18 +51,13 @@ static void qcom_smgr_unregister_sensor(void *data)
+ 	platform_device_unregister(pdev);
+ }
+ 
+-static int qcom_smgr_register_sensor(struct qcom_smgr *smgr,
+-				     struct qcom_smgr_sensor *sensor)
++static int qcom_smgr_register_pdev(struct qcom_smgr *smgr,
++				   struct qcom_smgr_sensor *sensor,
++				   const char *name, int id)
+ {
+ 	struct platform_device *pdev;
+-	const char *name;
+-
+-	if (sensor->type == SNS_SMGR_SENSOR_TYPE_UNKNOWN)
+-		return -ENODEV;
+ 
+-	name = qcom_smgr_sensor_type_platform_names[sensor->type];
+-
+-	pdev = platform_device_register_data(smgr->dev, name, sensor->id,
++	pdev = platform_device_register_data(smgr->dev, name, id,
+ 					     &sensor, sizeof(sensor));
+ 	if (IS_ERR(pdev)) {
+ 		dev_err(smgr->dev, "Failed to register %s: %pe\n", name, pdev);
+@@ -73,6 +68,32 @@ static int qcom_smgr_register_sensor(struct qcom_smgr *smgr,
+ 					pdev);
+ }
+ 
++static int qcom_smgr_register_sensor(struct qcom_smgr *smgr,
++				     struct qcom_smgr_sensor *sensor)
++{
++	int ret = -ENODEV;
++
++	if (sensor->type != SNS_SMGR_SENSOR_TYPE_UNKNOWN)
++		ret = qcom_smgr_register_pdev(smgr, sensor,
++			qcom_smgr_sensor_type_platform_names[sensor->type],
++			sensor->id);
++
++	/*
++	 * Ambient light sensors are exposed as the secondary data type of a
++	 * PROX_LIGHT sensor (the primary one may even be empty, e.g. when the
++	 * proximity function is provided by a separate SAR sensor). Match on
++	 * the data type name since the sensor type string is not reliable.
++	 */
++	if (sensor->data_type_count > SNS_SMGR_DATA_TYPE_SECONDARY &&
++	    sensor->data_types[SNS_SMGR_DATA_TYPE_SECONDARY].name &&
++	    (strstr(sensor->data_types[SNS_SMGR_DATA_TYPE_SECONDARY].name, "ALS") ||
++	     strstr(sensor->data_types[SNS_SMGR_DATA_TYPE_SECONDARY].name, "LIGHT")))
++		ret = qcom_smgr_register_pdev(smgr, sensor, "qcom-smgr-light",
++					      sensor->id + SNS_SMGR_DATA_TYPE_SECONDARY);
++
++	return ret;
++}
++
+ static int qcom_smgr_request_all_sensor_info(struct qcom_smgr *smgr,
+ 					     struct qcom_smgr_sensor **sensors)
+ {
+@@ -207,14 +228,17 @@ static int qcom_smgr_request_single_sensor_info(struct qcom_smgr *smgr,
+ 
+ static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+ 				       struct qcom_smgr_sensor *sensor,
++				       enum qcom_smgr_data_type data_type,
+ 				       bool enable)
+ {
++	struct qcom_smgr_data_type_item *dt = &sensor->data_types[data_type];
+ 	struct sns_smgr_buffering_req req = {
+ 		/*
+-		 * Reuse sensor ID as a report ID to avoid having to keep track
+-		 * of a separate set of IDs
++		 * Reuse sensor ID (plus data type index) as a report ID to
++		 * avoid having to keep track of a separate set of IDs. Sensor
++		 * IDs are multiples of 10, so there is room for the offset.
+ 		 */
+-		.report_id = sensor->id,
++		.report_id = sensor->id + data_type,
+ 		.notify_suspend_valid = false
+ 	};
+ 	struct sns_smgr_buffering_resp resp = {};
+@@ -238,24 +262,22 @@ static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+ 		 * report rate such that every report contains only 1 sample.
+ 		 * This gives us the lowest latency.
+ 		 */
+-		if (sensor->data_types[0].native_sample_rates)
+-			sample_rate = sensor->data_types[0].native_sample_rates
+-					[sensor->data_types[0]
+-						 .native_sample_rate_count - 1];
++		if (dt->native_sample_rates)
++			sample_rate = dt->native_sample_rates
++					[dt->native_sample_rate_count - 1];
+ 
+ 		/*
+ 		 * SMGR may support a lower maximum sample rate than natively
+ 		 * supported by the sensor.
+ 		 */
+-		if (sample_rate == 0 ||
+-		    sample_rate > sensor->data_types[0].max_sample_rate)
+-			sample_rate = sensor->data_types[0].max_sample_rate;
++		if (sample_rate == 0 || sample_rate > dt->max_sample_rate)
++			sample_rate = dt->max_sample_rate;
+ 
+ 		req.report_rate = sample_rate * SMGR_REPORT_RATE_HZ;
+ 
+ 		req.item_len = 1;
+ 		req.items[0].sensor_id = sensor->id;
+-		req.items[0].data_type = SNS_SMGR_DATA_TYPE_PRIMARY;
++		req.items[0].data_type = data_type;
+ 
+ 		req.items[0].sampling_rate = sample_rate;
+ 
+@@ -299,7 +321,7 @@ static int qcom_smgr_request_buffering(struct qcom_smgr *smgr,
+ 	}
+ 
+ 	/* Keep track of requested sample rate */
+-	sensor->data_types[0].cur_sample_rate = sample_rate;
++	dt->cur_sample_rate = sample_rate;
+ 
+ 	return 0;
+ }
+@@ -314,16 +336,21 @@ static void qcom_smgr_buffering_report_handler(struct qmi_handle *hdl,
+ 	struct sns_smgr_buffering_report_ind *ind =
+ 		(struct sns_smgr_buffering_report_ind *)data;
+ 	struct qcom_smgr_sensor *sensor;
++	struct iio_dev *iio_dev;
+ 	u8 i;
+ 
+ 	for (i = 0; i < smgr->sensor_count; ++i) {
+ 		sensor = &smgr->sensors[i];
+ 
+-		/* Find sensor matching report */
+-		if (sensor->id != ind->report_id)
++		/* Find sensor and data type matching report */
++		if (ind->report_id == sensor->id + SNS_SMGR_DATA_TYPE_PRIMARY)
++			iio_dev = sensor->iio_dev;
++		else if (ind->report_id == sensor->id + SNS_SMGR_DATA_TYPE_SECONDARY)
++			iio_dev = sensor->iio_dev_secondary;
++		else
+ 			continue;
+ 
+-		if (!sensor->iio_dev)
++		if (!iio_dev)
+ 			/* Corresponding driver was unloaded. Ignore remaining reports. */
+ 			return;
+ 
+@@ -331,7 +358,7 @@ static void qcom_smgr_buffering_report_handler(struct qmi_handle *hdl,
+ 		 * Since we are matching report rate with sample rate, we only
+ 		 * get a single sample in every report.
+ 		 */
+-		iio_push_to_buffers_with_timestamp(sensor->iio_dev,
++		iio_push_to_buffers_with_timestamp(iio_dev,
+ 						   ind->samples[0].values,
+ 						   ind->metadata.timestamp);
+ 
+@@ -356,7 +383,7 @@ static int qcom_smgr_sensor_postenable(struct iio_dev *iio_dev)
+ 	struct qcom_smgr_iio_priv *priv = iio_priv(iio_dev);
+ 	struct qcom_smgr_sensor *sensor = priv->sensor;
+ 
+-	return qcom_smgr_request_buffering(smgr, sensor, true);
++	return qcom_smgr_request_buffering(smgr, sensor, priv->data_type, true);
+ }
+ 
+ static int qcom_smgr_sensor_postdisable(struct iio_dev *iio_dev)
+@@ -365,7 +392,7 @@ static int qcom_smgr_sensor_postdisable(struct iio_dev *iio_dev)
+ 	struct qcom_smgr_iio_priv *priv = iio_priv(iio_dev);
+ 	struct qcom_smgr_sensor *sensor = priv->sensor;
+ 
+-	return qcom_smgr_request_buffering(smgr, sensor, false);
++	return qcom_smgr_request_buffering(smgr, sensor, priv->data_type, false);
+ }
+ 
+ const struct iio_buffer_setup_ops qcom_smgr_buffer_ops = {
+@@ -382,7 +409,7 @@ static int qcom_smgr_iio_read_raw(struct iio_dev *iio_dev,
+ 
+ 	switch (mask) {
+ 	case IIO_CHAN_INFO_SAMP_FREQ:
+-		*val = priv->sensor->data_types[0].cur_sample_rate;
++		*val = priv->sensor->data_types[priv->data_type].cur_sample_rate;
+ 		return IIO_VAL_INT;
+ 	case IIO_CHAN_INFO_SCALE:
+ 		switch (chan->type) {
+@@ -400,7 +427,7 @@ static int qcom_smgr_iio_read_raw(struct iio_dev *iio_dev,
+ 			 * numerator and denominator, and move the -1 coefficient to the
+ 			 * denominator. This way we can exactly fit within the lower bound of int.
+ 			 */
+-			*val = priv->sensor->data_types[0].range / 2;
++			*val = priv->sensor->data_types[priv->data_type].range / 2;
+ 			*val2 = -SMGR_VALUE_DIV / 2 * SMGR_VALUE_DIV;
+ 			return IIO_VAL_FRACTIONAL;
+ 		default:
+@@ -417,7 +444,7 @@ static int qcom_smgr_iio_read_raw(struct iio_dev *iio_dev,
+ 		 * Proximity values are inverted and start from the upper bound as explained above.
+ 		 * No other channel types have an offset.
+ 		 */
+-		*val = priv->sensor->data_types[0].range;
++		*val = priv->sensor->data_types[priv->data_type].range;
+ 		*val2 = SMGR_VALUE_DIV;
+ 		return IIO_VAL_FRACTIONAL;
+ 	}
+@@ -433,7 +460,7 @@ static int qcom_smgr_iio_write_raw(struct iio_dev *iio_dev,
+ 
+ 	switch (mask) {
+ 	case IIO_CHAN_INFO_SAMP_FREQ:
+-		priv->sensor->data_types[0].cur_sample_rate = val;
++		priv->sensor->data_types[priv->data_type].cur_sample_rate = val;
+ 
+ 		/*
+ 		 * Send new SMGR buffering request with updated rates
+@@ -455,7 +482,7 @@ static int qcom_smgr_iio_read_avail(struct iio_dev *iio_dev,
+ {
+ 	struct qcom_smgr_iio_priv *priv = iio_priv(iio_dev);
+ 	const int samp_freq_vals[3] = {
+-		1, 1, priv->sensor->data_types[0].cur_sample_rate
++		1, 1, priv->sensor->data_types[priv->data_type].cur_sample_rate
+ 	};
+ 
+ 	switch (mask) {
+@@ -547,8 +574,8 @@ static int qcom_smgr_probe(struct qrtr_device *qdev)
+ 
+ 		for (j = 0; j < smgr->sensors[i].data_type_count; j++) {
+ 			/* Default to maximum sample rate */
+-			smgr->sensors[i].data_types->cur_sample_rate =
+-				smgr->sensors[i].data_types->max_sample_rate;
++			smgr->sensors[i].data_types[j].cur_sample_rate =
++				smgr->sensors[i].data_types[j].max_sample_rate;
+ 
+ 			dev_dbg(smgr->dev, "0x%02x,%d: %s %s\n",
+ 				smgr->sensors[i].id, j,
+diff --git a/drivers/iio/light/Kconfig b/drivers/iio/light/Kconfig
+index eff33e456..f554c1ff7 100644
+--- a/drivers/iio/light/Kconfig
++++ b/drivers/iio/light/Kconfig
+@@ -364,6 +364,16 @@ config ROHM_BU27034
+ 	  Typical application is adjusting LCD and backlight power of TVs and
+ 	  mobile phones.
+ 
++config IIO_QCOM_SMGR_LIGHT
++	tristate "Qualcomm SSC Sensor Manager Ambient Light Sensor"
++	depends on IIO_QCOM_SMGR
++	select IIO_BUFFER
++	select IIO_KFIFO_BUF
++	help
++	  Say yes here to get support for ambient light sensors connected to
++	  a Qualcomm Snapdragon Sensor Core and accessed through its Sensor
++	  Manager service.
++
+ config RPR0521
+ 	tristate "ROHM RPR0521 ALS and proximity sensor driver"
+ 	depends on I2C
+diff --git a/drivers/iio/light/Makefile b/drivers/iio/light/Makefile
+index c0048e0d5..cdc894408 100644
+--- a/drivers/iio/light/Makefile
++++ b/drivers/iio/light/Makefile
+@@ -47,6 +47,7 @@ obj-$(CONFIG_OPT4001)		+= opt4001.o
+ obj-$(CONFIG_OPT4060)		+= opt4060.o
+ obj-$(CONFIG_PA12203001)	+= pa12203001.o
+ obj-$(CONFIG_ROHM_BU27034)	+= rohm-bu27034.o
++obj-$(CONFIG_IIO_QCOM_SMGR_LIGHT)	+= qcom_smgr_light.o
+ obj-$(CONFIG_RPR0521)		+= rpr0521.o
+ obj-$(CONFIG_SI1133)		+= si1133.o
+ obj-$(CONFIG_SI1145)		+= si1145.o
+diff --git a/drivers/iio/light/qcom_smgr_light.c b/drivers/iio/light/qcom_smgr_light.c
+new file mode 100644
+index 000000000..5ae216049
+--- /dev/null
++++ b/drivers/iio/light/qcom_smgr_light.c
+@@ -0,0 +1,108 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Qualcomm Sensor Manager ambient light sensor driver
++ *
++ * The ambient light sensor is the secondary data type of an SMGR PROX_LIGHT
++ * sensor; the core registers a "qcom-smgr-light" device for it when present.
++ */
++
++#include <linux/mod_devicetable.h>
++#include <linux/platform_device.h>
++#include <linux/iio/buffer.h>
++#include <linux/iio/common/qcom_smgr.h>
++#include <linux/iio/iio.h>
++#include <linux/iio/kfifo_buf.h>
++
++static const struct iio_chan_spec qcom_smgr_light_iio_channels[] = {
++	{
++		.type = IIO_INTENSITY,
++		.modified = 1,
++		.channel2 = IIO_MOD_LIGHT_BOTH,
++		.scan_index = 0,
++		.scan_type = {
++			.sign = 'u',
++			.realbits = 32,
++			.storagebits = 32,
++			.endianness = IIO_LE,
++		},
++		.info_mask_separate = BIT(IIO_CHAN_INFO_SCALE) |
++				      BIT(IIO_CHAN_INFO_SAMP_FREQ)
++	},
++	{
++		.type = IIO_TIMESTAMP,
++		.channel = -1,
++		.scan_index = 3,
++		.scan_type = {
++			.sign = 'u',
++			.realbits = 32,
++			.storagebits = 64,
++			.endianness = IIO_LE,
++		},
++	},
++};
++
++static int qcom_smgr_light_probe(struct platform_device *pdev)
++{
++	struct iio_dev *iio_dev;
++	struct qcom_smgr_iio_priv *priv;
++	int ret;
++
++	iio_dev = devm_iio_device_alloc(&pdev->dev, sizeof(*priv));
++	if (!iio_dev)
++		return -ENOMEM;
++
++	priv = iio_priv(iio_dev);
++	priv->sensor = *(struct qcom_smgr_sensor **)pdev->dev.platform_data;
++	priv->data_type = SNS_SMGR_DATA_TYPE_SECONDARY;
++	priv->sensor->iio_dev_secondary = iio_dev;
++
++	iio_dev->name = "qcom-smgr-light";
++	iio_dev->info = &qcom_smgr_iio_info;
++	iio_dev->channels = qcom_smgr_light_iio_channels;
++	iio_dev->num_channels = ARRAY_SIZE(qcom_smgr_light_iio_channels);
++
++	ret = devm_iio_kfifo_buffer_setup(&pdev->dev, iio_dev,
++					  &qcom_smgr_buffer_ops);
++	if (ret) {
++		dev_err(&pdev->dev, "Failed to setup buffer: %pe\n",
++			ERR_PTR(ret));
++		return ret;
++	}
++
++	ret = devm_iio_device_register(&pdev->dev, iio_dev);
++	if (ret) {
++		dev_err(&pdev->dev, "Failed to register IIO device: %pe\n",
++			ERR_PTR(ret));
++		return ret;
++	}
++
++	platform_set_drvdata(pdev, priv->sensor);
++
++	return 0;
++}
++
++static void qcom_smgr_light_remove(struct platform_device *pdev)
++{
++	struct qcom_smgr_sensor *sensor = platform_get_drvdata(pdev);
++
++	sensor->iio_dev_secondary = NULL;
++}
++
++static const struct platform_device_id qcom_smgr_light_ids[] = {
++	{ .name = "qcom-smgr-light" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(platform, qcom_smgr_light_ids);
++
++static struct platform_driver qcom_smgr_light_driver = {
++	.probe = qcom_smgr_light_probe,
++	.remove = qcom_smgr_light_remove,
++	.driver	= {
++		.name = "qcom_smgr_light",
++	},
++	.id_table = qcom_smgr_light_ids,
++};
++module_platform_driver(qcom_smgr_light_driver);
++
++MODULE_DESCRIPTION("Qualcomm Sensor Manager ambient light sensor driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index aeaf9a9cb..99e40eae3 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -679,6 +679,17 @@ config TOUCHSCREEN_MTOUCH
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called mtouch.
+ 
++config TOUCHSCREEN_NT36XXX
++	tristate "Novatek NT36XXX In-Cell I2C touchscreen controller"
++	depends on I2C
++	select REGMAP_I2C
++	help
++	  Say Y here if you have a Novatek NT36xxx series In-Cell
++	  touchscreen connected to your system over I2C.
++
++	  To compile this driver as a module, choose M here: the
++	  module will be called nt36xxx.
++
+ config TOUCHSCREEN_NOVATEK_NVT_TS
+ 	tristate "Novatek NT11205 touchscreen support"
+ 	depends on I2C
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index f2b002abe..d27a6e17d 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -68,6 +68,7 @@ obj-$(CONFIG_TOUCHSCREEN_MIGOR)		+= migor_ts.o
+ obj-$(CONFIG_TOUCHSCREEN_MMS114)	+= mms114.o
+ obj-$(CONFIG_TOUCHSCREEN_MSG2638)	+= msg2638.o
+ obj-$(CONFIG_TOUCHSCREEN_MTOUCH)	+= mtouch.o
++obj-$(CONFIG_TOUCHSCREEN_NT36XXX)	+= nt36xxx.o
+ obj-$(CONFIG_TOUCHSCREEN_NOVATEK_NVT_TS)	+= novatek-nvt-ts.o
+ obj-$(CONFIG_TOUCHSCREEN_HP600)		+= hp680_ts_input.o
+ obj-$(CONFIG_TOUCHSCREEN_HP7XX)		+= jornada720_ts.o
+diff --git a/drivers/input/touchscreen/nt36xxx.c b/drivers/input/touchscreen/nt36xxx.c
+new file mode 100644
+index 000000000..b1583bb32
+--- /dev/null
++++ b/drivers/input/touchscreen/nt36xxx.c
+@@ -0,0 +1,876 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Driver for Novatek NT36xxx series touchscreens
++ *
++ * Copyright (C) 2010 - 2017 Novatek, Inc.
++ * Copyright (C) 2020 AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
++ */
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/input/mt.h>
++#include <linux/input/touchscreen.h>
++#include <linux/interrupt.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <linux/unaligned.h>
++
++#include "nt36xxx.h"
++
++/* FW Param address */
++#define NT36XXX_FW_ADDR			0x01
++
++/* Misc */
++#define NT36XXX_NUM_SUPPLIES		2
++#define NT36XXX_MAX_RETRIES		5
++#define NT36XXX_MAX_FW_RST_RETRY	50
++
++/* Touch info */
++#define TOUCH_DEFAULT_MAX_WIDTH 	1080
++#define TOUCH_DEFAULT_MAX_HEIGHT	2246
++#define TOUCH_MAX_FINGER_NUM		10
++#define TOUCH_MAX_PRESSURE		1000
++
++/* Point data length */
++#define POINT_DATA_LEN			65
++
++/* Global pages */
++#define NT36XXX_PAGE_CHIP_INFO		0x0001f64e
++#define NT36XXX_PAGE_CRC		0x0003f135
++
++struct nt36xxx_i2c {
++	struct i2c_client *hw_client;
++	struct i2c_client *fw_client;
++	struct regmap *regmap;
++	struct regmap *fw_regmap;
++	struct input_dev *input;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++
++	struct mutex lock;
++
++	struct touchscreen_properties prop;
++	struct nt36xxx_fw_info fw_info;
++	struct nt36xxx_abs_object abs_obj;
++
++	const struct nt36xxx_mem_map *mmap;
++};
++
++static const struct nt36xxx_mem_map nt36xxx_memory_maps[] = {
++	[NT36525_IC]  = {
++		.evtbuf_addr = 0x11a00,
++		.pipe0_addr = 0x10000,
++		.pipe1_addr = 0x12000,
++		.flash_csum_addr = 0x14000,
++		.flash_data_addr = 0x14002,
++	},
++	[NT36672A_IC] = {
++		.evtbuf_addr = 0x21c00,
++		.pipe0_addr = 0x20000,
++		.pipe1_addr = 0x23000,
++		.flash_csum_addr = 0x24000,
++		.flash_data_addr = 0x24002,
++	},
++	[NT36676F_IC] = {
++		.evtbuf_addr = 0x11a00,
++		.pipe0_addr = 0x10000,
++		.pipe1_addr = 0x12000,
++		.flash_csum_addr = 0x14000,
++		.flash_data_addr = 0x14002,
++	},
++	[NT36772_IC]  = {
++		.evtbuf_addr = 0x11e00,
++		.pipe0_addr = 0x10000,
++		.pipe1_addr = 0x12000,
++		.flash_csum_addr = 0x14000,
++		.flash_data_addr = 0x14002,
++	},
++	[NT36870_IC]  = {
++		.evtbuf_addr = 0x25000,
++		.pipe0_addr = 0x20000,
++		.pipe1_addr = 0x23000,
++		.flash_csum_addr = 0x24000,
++		.flash_data_addr = 0x24002,
++	},
++	/* Older "hybrid" generation (chip id byte 0x26 at page 0x1f000) */
++	[NT36HYB_IC]  = {
++		.evtbuf_addr = 0x14700,
++		.pipe0_addr = 0x10000,
++		.pipe1_addr = 0x12000,
++		.flash_csum_addr = 0x14000,
++		.flash_data_addr = 0x14002,
++	},
++};
++
++#define NT36XXX_PAGE_HYB_CHIPID		0x0001f000
++#define NT36XXX_HYB_CHIPID		0x26
++#define NT36XXX_HYB_RESET2_REG		0x39
++
++static const struct nt36xxx_trim_table trim_id_table[] = {
++	{
++		.id = { 0x0a, 0xff, 0xff, 0x72, 0x66, 0x03 },
++		.mask = { 1, 0, 0, 1, 1, 1 },
++		.mapid = NT36672A_IC,
++	},
++	{
++		.id = { 0x55, 0x00, 0xff, 0x00, 0x00, 0x00 },
++		.mask = { 1, 1, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0x55, 0x72, 0xff, 0x00, 0x00, 0x00 },
++		.mask = { 1, 1, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xaa, 0x00, 0xff, 0x00, 0x00, 0x00 },
++		.mask = { 1, 1, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xaa, 0x72, 0xff, 0x00, 0x00, 0x00 },
++		.mask = { 1, 1, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x72, 0x67, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x70, 0x66, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x70, 0x67, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x72, 0x66, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x25, 0x65, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x70, 0x68, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36772_IC,
++	},
++	{
++		.id = { 0xff, 0xff, 0xff, 0x76, 0x66, 0x03 },
++		.mask = { 0, 0, 0, 1, 1, 1 },
++		.mapid = NT36676F_IC,
++	},
++};
++
++/**
++ * nt36xxx_set_page - Set page number for read/write
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_set_page(struct nt36xxx_i2c *ts, u32 pageaddr)
++{
++	u32 data = cpu_to_be32(pageaddr) >> 8;
++	int ret;
++
++	ret = regmap_noinc_write(ts->fw_regmap, NT36XXX_CMD_SET_PAGE,
++				 &data, sizeof(data));
++	if (ret)
++		return ret;
++
++	usleep_range(100, 200);
++	return ret;
++}
++
++/**
++ * nt36xxx_sw_reset_idle - Warm restart the firmware
++ * @ts: Main driver structure
++ *
++ * This function restarts the running firmware without rebooting to
++ * the bootloader (warm restart)
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_sw_reset_idle(struct nt36xxx_i2c *ts)
++{
++	int ret;
++
++	ret = regmap_write(ts->regmap, ts->hw_client->addr,
++			   NT36XXX_CMD_SW_RESET);
++	if (ret)
++		return ret;
++
++	/* Wait until the MCU resets the fw state */
++	usleep_range(15000, 16000);
++
++	/* Hybrid generation: set reset2 high (downstream nvt_hybrid_sw_reset_idle) */
++	ret = nt36xxx_set_page(ts, NT36XXX_PAGE_HYB_CHIPID);
++	if (ret)
++		return ret;
++	return regmap_write(ts->fw_regmap, NT36XXX_HYB_RESET2_REG, 0x04);
++}
++
++/**
++ * nt36xxx_bootloader_reset - Reset MCU to bootloader
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_bootloader_reset(struct nt36xxx_i2c *ts)
++{
++	int ret;
++
++	ret = regmap_write(ts->regmap, ts->hw_client->addr,
++			   NT36XXX_CMD_BOOTLOADER_RESET);
++	if (ret)
++		return ret;
++
++	/* MCU has to reboot from bootloader - this is the typical boot time */
++	msleep(35);
++	return ret;
++}
++
++/**
++ * nt36xxx_check_reset_state - Check the boot state during reset
++ * @ts: Main driver structure
++ * @fw_state: Enumeration containing firmware states
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_check_reset_state(struct nt36xxx_i2c *ts,
++				     enum nt36xxx_fw_state fw_state)
++{
++	u8 buf[2] = { 0 };
++	int ret, retry = NT36XXX_MAX_FW_RST_RETRY;
++
++	do {
++		ret = regmap_noinc_read(ts->fw_regmap,
++					NT36XXX_EVT_RESET_COMPLETE,
++					buf, sizeof(buf));
++		if (likely(ret == 0) &&
++		    (buf[0] >= fw_state) &&
++		    (buf[0] <= NT36XXX_STATE_MAX)) {
++			ret = 0;
++			break;
++		}
++		usleep_range(10000, 11000);
++	} while (--retry);
++
++	if (!retry) {
++		dev_err(&ts->hw_client->dev, "Firmware reset failed.\n");
++		ret = -EBUSY;
++	}
++
++	return ret;
++}
++
++/**
++ * nt36xxx_read_pid - Read Novatek Project ID
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_read_pid(struct nt36xxx_i2c *ts)
++{
++	__be16 pid;
++	int ret;
++
++	ret = nt36xxx_set_page(ts, ts->mmap->evtbuf_addr);
++	if (ret)
++		return ret;
++
++	ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_PROJECTID,
++				&pid, sizeof(pid));
++	if (ret < 0)
++		return ret;
++
++	ts->fw_info.nvt_pid = be16_to_cpu(pid);
++	return 0;
++}
++
++/**
++ * __nt36xxx_get_fw_info - Get working params from firmware
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int __nt36xxx_get_fw_info(struct nt36xxx_i2c *ts)
++{
++	struct nt36xxx_fw_info *fwi = &ts->fw_info;
++	u8 buf[11] = { 0 };
++	int ret = 0;
++
++	ret = nt36xxx_set_page(ts, ts->mmap->evtbuf_addr);
++	if (ret)
++		return ret;
++
++	ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_FWINFO,
++				buf, sizeof(buf));
++	if (ret)
++		return ret;
++
++	fwi->fw_ver = buf[0];
++	fwi->x_num = buf[2];
++	fwi->y_num = buf[3];
++	fwi->abs_x_max = get_unaligned_be16(&buf[4]);
++	fwi->abs_y_max = get_unaligned_be16(&buf[6]);
++	fwi->max_buttons = buf[10];
++
++	/* Check fw info integrity and clear x_num, y_num if broken */
++	if ((buf[0] + buf[1]) != 0xFF) {
++		dev_err(&ts->hw_client->dev,
++			"FW info is broken! fw_ver=0x%02X, ~fw_ver=0x%02X\n",
++			buf[0], buf[1]);
++		fwi->fw_ver = 0;
++		fwi->x_num = 18;
++		fwi->y_num = 32;
++		fwi->abs_x_max = TOUCH_DEFAULT_MAX_WIDTH;
++		fwi->abs_y_max = TOUCH_DEFAULT_MAX_HEIGHT;
++		fwi->max_buttons = 0;
++		return -EINVAL;
++	}
++
++	/* Get Novatek ProjectID */
++	return nt36xxx_read_pid(ts);
++}
++
++static int nt36xxx_get_fw_info(struct nt36xxx_i2c *ts)
++{
++	struct nt36xxx_fw_info *fwi = &ts->fw_info;
++	int i, ret = 0;
++
++	for (i = 0; i < NT36XXX_MAX_RETRIES; i++) {
++		ret = __nt36xxx_get_fw_info(ts);
++		if (ret == 0)
++			break;
++	}
++
++	dev_dbg(&ts->hw_client->dev,
++		"FW Info: PID=0x%x, ver=0x%x res=%ux%u max=%ux%u buttons=%u",
++		fwi->nvt_pid, fwi->fw_ver, fwi->x_num, fwi->y_num,
++		fwi->abs_x_max, fwi->abs_y_max, fwi->max_buttons);
++
++	return ret;
++}
++
++/**
++ * nt36xxx_report - Report touch events
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static void nt36xxx_report(struct nt36xxx_i2c *ts)
++{
++	struct nt36xxx_abs_object *obj = &ts->abs_obj;
++	struct input_dev *input = ts->input;
++	u8 input_id = 0;
++	u8 point[POINT_DATA_LEN + 1] = { 0 };
++	unsigned int ppos = 0;
++	int i, ret, finger_cnt = 0;
++
++	mutex_lock(&ts->lock);
++
++	ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_REPORT,
++				point, sizeof(point));
++	if (ret < 0) {
++		dev_err(&ts->hw_client->dev,
++			"Cannot read touch point data: %d\n", ret);
++		goto xfer_error;
++	}
++
++	for (i = 0; i < TOUCH_MAX_FINGER_NUM; i++) {
++		ppos = 6 * i;
++		input_id = point[ppos + 0] >> 3;
++		if ((input_id == 0) || (input_id > TOUCH_MAX_FINGER_NUM))
++			continue;
++
++		if (((point[ppos] & 0x07) == 0x01) ||
++		    ((point[ppos] & 0x07) == 0x02)) {
++			obj->x = (point[ppos + 1] << 4) +
++				 (point[ppos + 3] >> 4);
++			obj->y = (point[ppos + 2] << 4) +
++				 (point[ppos + 3] & 0xf);
++			if ((obj->x > ts->prop.max_x) ||
++			    (obj->y > ts->prop.max_y))
++				continue;
++
++			obj->tm = point[ppos + 4];
++			if (obj->tm == 0)
++				obj->tm = 1;
++
++			obj->z = point[ppos + 5];
++			if (i < 2) {
++				obj->z += point[i + 63] << 8;
++				if (obj->z > TOUCH_MAX_PRESSURE)
++					obj->z = TOUCH_MAX_PRESSURE;
++			}
++
++			if (obj->z == 0)
++				obj->z = 1;
++
++			input_mt_slot(input, input_id - 1);
++			input_mt_report_slot_state(input,
++						   MT_TOOL_FINGER, true);
++			touchscreen_report_pos(input, &ts->prop, obj->x,
++					       obj->y, true);
++
++			input_report_abs(input, ABS_MT_TOUCH_MAJOR, obj->tm);
++			input_report_abs(input, ABS_MT_PRESSURE, obj->z);
++
++			finger_cnt++;
++		}
++	}
++	input_mt_sync_frame(input);
++	input_sync(input);
++
++xfer_error:
++	enable_irq(ts->hw_client->irq);
++
++	mutex_unlock(&ts->lock);
++}
++
++static irqreturn_t nt36xxx_i2c_irq_handler(int irq, void *dev_id)
++{
++	struct nt36xxx_i2c *ts = dev_id;
++
++	disable_irq_nosync(ts->hw_client->irq);
++	nt36xxx_report(ts);
++
++	return IRQ_HANDLED;
++}
++
++static bool nt36xxx_in_crc_reboot_loop(u8 *buf)
++{
++	return ((buf[0] == 0xfc) && (buf[1] == 0xfc) && (buf[2] == 0xfc)) ||
++	       ((buf[0] == 0xff) && (buf[1] == 0xff) && (buf[2] == 0xff));
++}
++
++/**
++ * nt36xxx_stop_crc_reboot - Stop CRC reboot loop and warm-reboot the firmware
++ * @ts: Main driver structure
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_stop_crc_reboot(struct nt36xxx_i2c *ts)
++{
++	u8 buf[3] = { 0 };
++	u8 val;
++	int ret, retry = NT36XXX_MAX_RETRIES;
++
++	/* Read dummy buffer to check CRC fail reboot is happening or not */
++
++	/* Change I2C index to prevent getting 0xFF, but not 0xFC */
++	ret = nt36xxx_set_page(ts, NT36XXX_PAGE_CHIP_INFO);
++	if (ret) {
++		dev_dbg(&ts->hw_client->dev,
++			"CRC reset failed: Cannot select page.\n");
++		return ret;
++	}
++
++	/* If ChipID command returns 0xFC or 0xFF, the MCU is in CRC reboot */
++	ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_CHIPID,
++				buf, sizeof(buf));
++	if (ret)
++		return ret;
++
++	if (!nt36xxx_in_crc_reboot_loop(buf))
++		return 0;
++
++	/* IC is in CRC fail reboot loop, needs to be stopped! */
++	do {
++		/* Special reset-idle sequence for CRC failure */
++		ret = regmap_write(ts->regmap, ts->hw_client->addr,
++				   NT36XXX_CMD_SW_RESET);
++		if (ret)
++			dev_dbg(&ts->hw_client->dev,
++				"SW Reset 1 failed: may not recover\n");
++
++		ret = regmap_write(ts->regmap, ts->hw_client->addr,
++				   NT36XXX_CMD_SW_RESET);
++		if (ret)
++			dev_dbg(&ts->hw_client->dev,
++				"SW Reset 2 failed: may not recover\n");
++		usleep_range(1000, 1100);
++
++		/* Clear CRC_ERR_FLAG */
++		ret = nt36xxx_set_page(ts, NT36XXX_PAGE_CRC);
++		if (ret)
++			continue;
++
++		val = 0xa5;
++		ret = regmap_raw_write(ts->fw_regmap, NT36XXX_EVT_CRC,
++				       &val, sizeof(val));
++		if (ret)
++			continue;
++
++		/* Check CRC_ERR_FLAG */
++		ret = nt36xxx_set_page(ts, NT36XXX_PAGE_CRC);
++		if (ret)
++			continue;
++
++		ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_CRC,
++					&buf, sizeof(buf));
++		if (ret)
++			continue;
++
++		if (buf[0] == 0xa5)
++			break;
++	} while (--retry);
++
++	if (retry == 0) {
++		dev_err(&ts->hw_client->dev,
++			"CRC reset failed: buf=0x%2ph\n", buf);
++	}
++
++	return ret;
++}
++
++/**
++ * nt36xxx_i2c_chip_version_init - Detect Novatek NT36xxx family IC
++ * @ts: Main driver structure
++ *
++ * This function reads the ChipID from the IC and sets the right
++ * memory map for the detected chip.
++ *
++ * Return: Always zero for success, negative number for error
++ */
++static int nt36xxx_i2c_chip_version_init(struct nt36xxx_i2c *ts)
++{
++	u8 buf[7] = { 0 };
++	int retry = NT36XXX_MAX_RETRIES;
++	int sz = sizeof(trim_id_table) / sizeof(struct nt36xxx_trim_table);
++	int i, list, mapid, ret;
++
++	ret = nt36xxx_bootloader_reset(ts);
++	if (ret) {
++		dev_err(&ts->hw_client->dev, "Can't reset the nvt IC\n");
++		return ret;
++	}
++
++	do {
++		ret = nt36xxx_sw_reset_idle(ts);
++		if (ret)
++			continue;
++
++		ret = regmap_write(ts->regmap, ts->hw_client->addr, NT36XXX_CMD_UNLOCK);
++		if (ret)
++			continue;
++		usleep_range(10000, 11000);
++
++		ret = nt36xxx_set_page(ts, NT36XXX_PAGE_CHIP_INFO);
++		if (ret)
++			continue;
++
++		memset(buf, 0, ARRAY_SIZE(buf));
++		ret = regmap_noinc_read(ts->fw_regmap, NT36XXX_EVT_CHIPID,
++					buf, sizeof(buf));
++		if (ret)
++			continue;
++
++		/* Compare read chip id with trim list */
++		for (list = 0; list < sz; list++) {
++			/* Compare each not masked byte */
++			for (i = 0; i < NT36XXX_ID_LEN_MAX; i++) {
++				if (trim_id_table[list].mask[i] &&
++				    buf[i] != trim_id_table[list].id[i])
++					break;
++			}
++
++			if (i == NT36XXX_ID_LEN_MAX) {
++				mapid = trim_id_table[list].mapid;
++				ts->mmap = &nt36xxx_memory_maps[mapid];
++				return 0;
++			}
++
++			ts->mmap = NULL;
++			ret = -ENOENT;
++		}
++
++		/* Hybrid generation: single id byte at page 0x1f000 */
++		ret = nt36xxx_set_page(ts, NT36XXX_PAGE_HYB_CHIPID);
++		if (ret)
++			continue;
++		memset(buf, 0, ARRAY_SIZE(buf));
++		ret = regmap_noinc_read(ts->fw_regmap, 0x00, buf, 1);
++		if (!ret && buf[0] == NT36XXX_HYB_CHIPID) {
++			dev_info(&ts->hw_client->dev, "hybrid chip id 0x%02x\n", buf[0]);
++			ts->mmap = &nt36xxx_memory_maps[NT36HYB_IC];
++			return 0;
++		}
++
++		/* Stop CRC check to prevent IC auto reboot */
++		if (nt36xxx_in_crc_reboot_loop(buf)) {
++			ret = nt36xxx_stop_crc_reboot(ts);
++			if (ret)
++				continue;
++		}
++
++		usleep_range(10000, 11000);
++	} while (--retry);
++
++	return ret;
++}
++
++static const struct regmap_config nt36xxx_i2c_regmap_hw_config = {
++	.name = "nt36xxx_i2c_hw",
++	.reg_bits = 8,
++	.val_bits = 8,
++	.cache_type = REGCACHE_NONE,
++};
++
++static const struct regmap_config nt36xxx_i2c_regmap_fw_config = {
++	.name = "nt36xxx_i2c_fw",
++	.reg_bits = 8,
++	.val_bits = 8,
++	.cache_type = REGCACHE_NONE,
++};
++
++static void nt36xxx_disable_regulators(void *data)
++{
++	struct nt36xxx_i2c *ts = data;
++
++	regulator_bulk_disable(NT36XXX_NUM_SUPPLIES, ts->supplies);
++}
++
++static int nt36xxx_i2c_probe(struct i2c_client *hw_client)
++{
++	struct nt36xxx_i2c *ts;
++	struct input_dev *input;
++	int ret;
++
++	if (!i2c_check_functionality(hw_client->adapter, I2C_FUNC_I2C)) {
++		dev_err(&hw_client->dev, "i2c_check_functionality error\n");
++		return -EIO;
++	}
++
++	if (!hw_client->irq) {
++		dev_err(&hw_client->dev, "No irq specified\n");
++		return -EINVAL;
++	}
++
++	ts = devm_kzalloc(&hw_client->dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++
++	ts->supplies = devm_kcalloc(&hw_client->dev,
++				    NT36XXX_NUM_SUPPLIES,
++				    sizeof(*ts->supplies),
++				    GFP_KERNEL);
++	if (!ts->supplies)
++		return -ENOMEM;
++
++	input = devm_input_allocate_device(&hw_client->dev);
++	if (!input)
++		return -ENOMEM;
++
++	ts->fw_client = i2c_new_dummy_device(hw_client->adapter,
++					     NT36XXX_FW_ADDR);
++	if (IS_ERR(ts->fw_client)) {
++		dev_err(&hw_client->dev, "Cannot add FW I2C device\n");
++		return PTR_ERR(ts->fw_client);
++	}
++
++	ts->hw_client = hw_client;
++	ts->input = input;
++	i2c_set_clientdata(ts->hw_client, ts);
++	i2c_set_clientdata(ts->fw_client, ts);
++
++	ts->reset_gpio = devm_gpiod_get_optional(&hw_client->dev, "reset",
++						 GPIOD_OUT_HIGH);
++	if (IS_ERR(ts->reset_gpio))
++		return PTR_ERR(ts->reset_gpio);
++	gpiod_set_consumer_name(ts->reset_gpio, "nt36xxx reset");
++
++	/* These supplies are optional */
++	ts->supplies[0].supply = "vdd";
++	ts->supplies[1].supply = "vio";
++	ret = devm_regulator_bulk_get(&hw_client->dev,
++				      NT36XXX_NUM_SUPPLIES,
++				      ts->supplies);
++	if (ret)
++		return dev_err_probe(&hw_client->dev, ret,
++				     "Cannot get supplies: %d\n", ret);
++
++	ts->regmap = devm_regmap_init_i2c(ts->hw_client,
++					  &nt36xxx_i2c_regmap_hw_config);
++	if (IS_ERR(ts->regmap)) {
++		dev_err(&hw_client->dev, "regmap (hw-addr) init failed\n");
++		return PTR_ERR(ts->regmap);
++	}
++
++	ts->fw_regmap = devm_regmap_init_i2c(ts->fw_client,
++					     &nt36xxx_i2c_regmap_fw_config);
++	if (IS_ERR(ts->fw_regmap)) {
++		dev_err(&hw_client->dev, "regmap (fw-addr) init failed\n");
++		return PTR_ERR(ts->fw_regmap);
++	}
++
++	ret = regulator_bulk_enable(NT36XXX_NUM_SUPPLIES, ts->supplies);
++	if (ret)
++		return ret;
++
++	usleep_range(10000, 11000);
++
++	ret = devm_add_action_or_reset(&hw_client->dev,
++				       nt36xxx_disable_regulators, ts);
++	if (ret)
++		return ret;
++
++	mutex_init(&ts->lock);
++
++	/* Set memory maps for the specific chip version */
++	ret = nt36xxx_i2c_chip_version_init(ts);
++	if (ret) {
++		dev_err(&hw_client->dev, "Failed to check chip version\n");
++		return ret;
++	}
++
++	/* Reset the MCU */
++	ret = nt36xxx_bootloader_reset(ts);
++	if (ret < 0)
++		return ret;
++
++	/* Check and eventually wait until the MCU goes in reset state */
++	ret = nt36xxx_check_reset_state(ts, NT36XXX_STATE_INIT);
++	if (ret < 0)
++		return ret;
++
++	/* Get information from the TS firmware */
++	ret = nt36xxx_get_fw_info(ts);
++	if (ret < 0)
++		return ret;
++
++	input->phys = devm_kasprintf(&hw_client->dev, GFP_KERNEL,
++				     "%s/input0", dev_name(&hw_client->dev));
++	if (!input->phys)
++		return -ENOMEM;
++
++	input->name = "Novatek NT36XXX Touchscreen";
++	input->id.bustype = BUS_I2C;
++	input->dev.parent = &hw_client->dev;
++
++	__set_bit(EV_KEY, input->evbit);
++	__set_bit(EV_ABS, input->evbit);
++	input_set_capability(input, EV_KEY, BTN_TOUCH);
++
++	ret = input_mt_init_slots(input, TOUCH_MAX_FINGER_NUM,
++				  INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
++	if (ret) {
++		dev_err(&hw_client->dev, "Cannot init MT slots (%d)\n", ret);
++		return ret;
++	}
++
++	input_set_abs_params(input, ABS_MT_PRESSURE, 0,
++			     TOUCH_MAX_PRESSURE, 0, 0);
++	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
++
++	input_set_abs_params(input, ABS_MT_POSITION_X, 0,
++			     ts->fw_info.abs_x_max - 1, 0, 0);
++	input_set_abs_params(input, ABS_MT_POSITION_Y, 0,
++			     ts->fw_info.abs_y_max - 1, 0, 0);
++
++	/* Override the firmware defaults, if needed */
++	touchscreen_parse_properties(input, true, &ts->prop);
++
++	input_set_drvdata(input, ts);
++
++	ret = input_register_device(ts->input);
++	if (ret) {
++		dev_err(&hw_client->dev, "Failed to register input device: %d\n",
++			ret);
++		return ret;
++	}
++
++	ret = devm_request_threaded_irq(&hw_client->dev, hw_client->irq, NULL,
++					nt36xxx_i2c_irq_handler, IRQF_ONESHOT,
++					hw_client->name, ts);
++	if (ret) {
++		dev_err(&hw_client->dev, "request irq failed: %d\n", ret);
++		return ret;
++	}
++
++	return ret;
++}
++
++static int __maybe_unused nt36xxx_i2c_suspend(struct device *dev)
++{
++	struct nt36xxx_i2c *ts = i2c_get_clientdata(to_i2c_client(dev));
++	int ret;
++
++	disable_irq(ts->hw_client->irq);
++
++	ret = regmap_write(ts->fw_regmap, NT36XXX_EVT_HOST_CMD,
++			   NT36XXX_CMD_ENTER_SLEEP);
++	if (ret) {
++		dev_err(&ts->hw_client->dev, "Cannot enter suspend!!\n");
++		return ret;
++	}
++
++	gpiod_set_value(ts->reset_gpio, 1);
++
++	return 0;
++}
++
++static int __maybe_unused nt36xxx_i2c_resume(struct device *dev)
++{
++	struct nt36xxx_i2c *ts = i2c_get_clientdata(to_i2c_client(dev));
++	int ret;
++
++	mutex_lock(&ts->lock);
++
++	gpiod_set_value(ts->reset_gpio, 0);
++
++	/* Reboot the MCU (also recalibrates the TS) */
++	ret = nt36xxx_bootloader_reset(ts);
++	if (ret < 0)
++		goto end;
++
++	ret = nt36xxx_check_reset_state(ts, NT36XXX_STATE_REK);
++	if (ret < 0)
++		goto end;
++
++	enable_irq(ts->hw_client->irq);
++end:
++	mutex_unlock(&ts->lock);
++	return ret;
++}
++
++static SIMPLE_DEV_PM_OPS(nt36xxx_i2c_pm,
++			 nt36xxx_i2c_suspend, nt36xxx_i2c_resume);
++
++static const struct of_device_id nt36xxx_of_match[] = {
++	{ .compatible = "novatek,nt36525-i2c" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, nt36xxx_of_match);
++
++static const struct i2c_device_id nt36xxx_i2c_ts_id[] = {
++	{ "NVT-ts", 0 },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, nt36xxx_i2c_ts_id);
++
++static struct i2c_driver nt36xxx_i2c_ts_driver = {
++	.driver = {
++		.name	= "nt36xxx_ts",
++		.pm	= pm_ptr(&nt36xxx_i2c_pm),
++		.of_match_table = nt36xxx_of_match,
++	},
++	.id_table	= nt36xxx_i2c_ts_id,
++	.probe		= nt36xxx_i2c_probe,
++};
++module_i2c_driver(nt36xxx_i2c_ts_driver);
++
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Novatek NT36XXX Touchscreen Driver");
++MODULE_AUTHOR("AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>");
+diff --git a/drivers/input/touchscreen/nt36xxx.h b/drivers/input/touchscreen/nt36xxx.h
+new file mode 100644
+index 000000000..3161a9c4a
+--- /dev/null
++++ b/drivers/input/touchscreen/nt36xxx.h
+@@ -0,0 +1,90 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Copyright (C) 2010 - 2017 Novatek, Inc.
++ * Copyright (C) 2020 AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
++ */
++
++#ifndef NT36XXX_H
++#define NT36XXX_H
++
++/* Number of bytes for chip identification */
++#define NT36XXX_ID_LEN_MAX		6
++
++struct nt36xxx_abs_object {
++	u16 x;
++	u16 y;
++	u16 z;
++	u8 tm;
++};
++
++struct nt36xxx_fw_info {
++	u8 fw_ver;
++	u8 x_num;
++	u8 y_num;
++	u8 max_buttons;
++	u16 abs_x_max;
++	u16 abs_y_max;
++	u16 nvt_pid;
++};
++
++struct nt36xxx_mem_map {
++	u32 evtbuf_addr;
++	u32 pipe0_addr;
++	u32 pipe1_addr;
++	u32 flash_csum_addr;
++	u32 flash_data_addr;
++};
++
++enum nt36xxx_chips {
++	NT36525_IC = 0,
++	NT36672A_IC,
++	NT36676F_IC,
++	NT36772_IC,
++	NT36870_IC,
++	NT36HYB_IC,
++	NTMAX_IC,
++};
++
++struct nt36xxx_trim_table {
++	u8 id[NT36XXX_ID_LEN_MAX];
++	u8 mask[NT36XXX_ID_LEN_MAX];
++	enum nt36xxx_chips mapid;
++};
++
++/**
++ * enum nt36xxx_fw_state - Firmware state
++ * @NT36XXX_STATE_INIT: IC Reset
++ * @NT36XXX_STATE_REK: ReK baseline
++ * @NT36XXX_STATE_REK_FINISH: Baseline is ready
++ * @NT36XXX_STATE_NORMAL_RUN: Firmware is running
++ */
++enum nt36xxx_cmds {
++	NT36XXX_CMD_ENTER_SLEEP = 0x11,
++	NT36XXX_CMD_ENTER_WKUP_GESTURE = 0x13,
++	NT36XXX_CMD_UNLOCK = 0x35,
++	NT36XXX_CMD_BOOTLOADER_RESET = 0x69,
++	NT36XXX_CMD_SW_RESET = 0xa5,
++	NT36XXX_CMD_SET_PAGE = 0xff,
++};
++
++enum nt36xxx_fw_state {
++	NT36XXX_STATE_INIT = 0xa0,	/* IC reset */
++	NT36XXX_STATE_REK,		/* ReK baseline */
++	NT36XXX_STATE_REK_FINISH,	/* Baseline is ready */
++	NT36XXX_STATE_NORMAL_RUN,	/* Normal run */
++	NT36XXX_STATE_MAX = 0xaf
++};
++
++enum nt36xxx_events {
++	NT36XXX_EVT_REPORT = 0x00,
++	NT36XXX_EVT_CRC = 0x35,
++	NT36XXX_EVT_CHIPID = 0x4e,
++	NT36XXX_EVT_HOST_CMD = 0x50,
++	NT36XXX_EVT_HS_OR_SUBCMD = 0x51,	/* Handshake or subcommand byte */
++	NT36XXX_EVT_RESET_COMPLETE = 0x60,
++	NT36XXX_EVT_FWINFO = 0x78,
++	NT36XXX_EVT_PROJECTID = 0x9a,
++
++};
++
++#endif
+diff --git a/drivers/media/i2c/hi846.c b/drivers/media/i2c/hi846.c
+index a3f77b843..6bcddd8d9 100644
+--- a/drivers/media/i2c/hi846.c
++++ b/drivers/media/i2c/hi846.c
+@@ -1356,6 +1356,12 @@ static int hi846_set_ctrl(struct v4l2_ctrl *ctrl)
+ 	ret = pm_runtime_get_if_in_use(&client->dev);
+ 	if (!ret || ret == -EAGAIN)
+ 		return 0;
++	/*
++	 * pm_runtime_get_if_in_use() returns 1 when the device is in use.
++	 * Don't let that leak into the return value through the cases that
++	 * only update ret on error (exposure, vblank), or stream-on fails.
++	 */
++	ret = 0;
+ 
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_ANALOGUE_GAIN:
+@@ -1687,6 +1693,36 @@ static int __maybe_unused hi846_resume(struct device *dev)
+ 	return hi846_power_on(hi846);
+ }
+ 
++/*
++ * Not every mode has a register list for both lane configurations, so pick
++ * the nearest size among the modes that support the lane count in use.
++ */
++static const struct hi846_mode *hi846_find_mode(struct hi846 *hi846,
++						u32 width, u32 height)
++{
++	const struct hi846_mode *best = NULL;
++	unsigned int i;
++	u32 best_err = U32_MAX;
++
++	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
++		const struct hi846_mode *mode = &supported_modes[i];
++		u32 err;
++
++		if (hi846->nr_lanes == 2 ?
++		    !mode->reg_list_2lane.num_of_regs :
++		    !mode->reg_list_4lane.num_of_regs)
++			continue;
++
++		err = abs_diff(mode->width, width) + abs_diff(mode->height, height);
++		if (err < best_err) {
++			best_err = err;
++			best = mode;
++		}
++	}
++
++	return best;
++}
++
+ static int hi846_set_format(struct v4l2_subdev *sd,
+ 			    struct v4l2_subdev_state *sd_state,
+ 			    struct v4l2_subdev_format *format)
+@@ -1695,6 +1731,7 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+ 	struct v4l2_mbus_framefmt *mf = &format->format;
+ 	struct i2c_client *client = v4l2_get_subdevdata(sd);
+ 	const struct hi846_datafmt *fmt = hi846_find_datafmt(mf->code);
++	const struct hi846_mode *mode;
+ 	u32 tgt_fps;
+ 	s32 vblank_def, h_blank;
+ 
+@@ -1709,18 +1746,11 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+ 		return 0;
+ 	}
+ 
+-	if (hi846->nr_lanes == 2) {
+-		if (!hi846->cur_mode->reg_list_2lane.num_of_regs) {
+-			dev_err(&client->dev,
+-				"this mode is not supported for 2 lanes\n");
+-			return -EINVAL;
+-		}
+-	} else {
+-		if (!hi846->cur_mode->reg_list_4lane.num_of_regs) {
+-			dev_err(&client->dev,
+-				"this mode is not supported for 4 lanes\n");
+-			return -EINVAL;
+-		}
++	mode = hi846_find_mode(hi846, mf->width, mf->height);
++	if (!mode) {
++		dev_err(&client->dev,
++			"no mode is supported for %d lanes\n", hi846->nr_lanes);
++		return -EINVAL;
+ 	}
+ 
+ 	mutex_lock(&hi846->mutex);
+@@ -1731,11 +1761,7 @@ static int hi846_set_format(struct v4l2_subdev *sd,
+ 	}
+ 
+ 	hi846->fmt = fmt;
+-
+-	hi846->cur_mode =
+-		v4l2_find_nearest_size(supported_modes,
+-				       ARRAY_SIZE(supported_modes),
+-				       width, height, mf->width, mf->height);
++	hi846->cur_mode = mode;
+ 	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__,
+ 		hi846->cur_mode->width, hi846->cur_mode->height);
+ 
+diff --git a/include/linux/iio/common/qcom_smgr.h b/include/linux/iio/common/qcom_smgr.h
+index 756cb83e2..db65ab37a 100644
+--- a/include/linux/iio/common/qcom_smgr.h
++++ b/include/linux/iio/common/qcom_smgr.h
+@@ -44,17 +44,17 @@ struct qcom_smgr_sensor {
+ 	enum qcom_smgr_sensor_type type;
+ 
+ 	u8 data_type_count;
+-	/*
+-	 * Only SNS_SMGR_DATA_TYPE_PRIMARY is used at the moment, but we store
+-	 * SNS_SMGR_DATA_TYPE_SECONDARY when available as well for future use.
+-	 */
+ 	struct qcom_smgr_data_type_item *data_types;
+ 
++	/* One IIO device per data type (primary, secondary) */
+ 	struct iio_dev *iio_dev;
++	struct iio_dev *iio_dev_secondary;
+ };
+ 
+ struct qcom_smgr_iio_priv {
+ 	struct qcom_smgr_sensor *sensor;
++	/* Data type of this sensor that the IIO device represents */
++	enum qcom_smgr_data_type data_type;
+ };
+ 
+ extern const struct iio_buffer_setup_ops qcom_smgr_buffer_ops;
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index 269c31ce0..99f8f37e4 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -265,6 +265,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_STAC9766
+ 	imply SND_SOC_STI_SAS
+ 	imply SND_SOC_TAS2552
++	imply SND_SOC_TAS2560
+ 	imply SND_SOC_TAS2562
+ 	imply SND_SOC_TAS2764
+ 	imply SND_SOC_TAS2770
+@@ -2140,6 +2141,11 @@ config SND_SOC_TAS2552
+ 	tristate "Texas Instruments TAS2552 Mono Audio amplifier"
+ 	depends on I2C
+ 
++config SND_SOC_TAS2560
++	tristate "Texas Instruments TAS2560 Mono Audio amplifier"
++	depends on I2C
++	select REGMAP_I2C
++
+ config SND_SOC_TAS2562
+ 	tristate "Texas Instruments TAS2562 Mono Audio amplifier"
+ 	depends on I2C
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 172861d17..c8971318a 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -429,6 +429,7 @@ snd-soc-max98504-y := max98504.o
+ snd-soc-simple-amplifier-y := simple-amplifier.o
+ snd-soc-tpa6130a2-y := tpa6130a2.o
+ snd-soc-tas2552-y := tas2552.o
++snd-soc-tas2560-y := tas2560.o
+ snd-soc-tas2562-y := tas2562.o
+ snd-soc-tas2764-y := tas2764.o
+ snd-soc-tas2780-y := tas2780.o
+@@ -747,6 +748,7 @@ obj-$(CONFIG_SND_SOC_STA529)   += snd-soc-sta529.o
+ obj-$(CONFIG_SND_SOC_STAC9766)	+= snd-soc-stac9766.o
+ obj-$(CONFIG_SND_SOC_STI_SAS)	+= snd-soc-sti-sas.o
+ obj-$(CONFIG_SND_SOC_TAS2552)	+= snd-soc-tas2552.o
++obj-$(CONFIG_SND_SOC_TAS2560)	+= snd-soc-tas2560.o
+ obj-$(CONFIG_SND_SOC_TAS2562)	+= snd-soc-tas2562.o
+ obj-$(CONFIG_SND_SOC_TAS2764)	+= snd-soc-tas2764.o
+ obj-$(CONFIG_SND_SOC_TAS2780)	+= snd-soc-tas2780.o
+diff --git a/sound/soc/codecs/tas2560.c b/sound/soc/codecs/tas2560.c
+new file mode 100644
+index 000000000..d0ba0a5de
+--- /dev/null
++++ b/sound/soc/codecs/tas2560.c
+@@ -0,0 +1,615 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// ASoC driver for the Texas Instruments TAS2560 mono class-D smart amplifier
++//
++// Register sequences derived from TI's downstream tas2560 driver as shipped in
++// Huawei kernels (MediaPad M3 Lite). The on-chip DSP is programmed with the
++// static coefficient set used there (speaker protection runs on the host
++// downstream and is not implemented here).
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <sound/pcm.h>
++#include <sound/pcm_params.h>
++#include <sound/soc.h>
++#include <sound/tlv.h>
++
++/* Register map: book 0 only, pages selected through register 0 */
++#define TAS2560_REG(page, reg)		((page) * 128 + (reg))
++
++#define TAS2560_PAGE_CTRL		TAS2560_REG(0, 0)
++#define TAS2560_SW_RESET		TAS2560_REG(0, 1)
++#define TAS2560_DEV_MODE		TAS2560_REG(0, 2)
++#define TAS2560_SPK_CTRL		TAS2560_REG(0, 4)
++#define TAS2560_SPK_VOL_MASK		GENMASK(3, 0)
++#define TAS2560_PWR_CTRL		TAS2560_REG(0, 7)
++#define TAS2560_PWR_MASK		GENMASK(7, 6)
++#define TAS2560_PWR_ON			BIT(6)
++#define TAS2560_MUTE			BIT(0)
++#define TAS2560_SR_CTRL1		TAS2560_REG(0, 8)
++#define TAS2560_LOAD			TAS2560_REG(0, 9)
++#define TAS2560_SR_CTRL2		TAS2560_REG(0, 13)
++#define TAS2560_SR_CTRL3		TAS2560_REG(0, 14)
++#define TAS2560_CLK_SEL			TAS2560_REG(0, 15)
++#define TAS2560_PLL_SRC_MASK		GENMASK(7, 6)
++#define TAS2560_PLL_SRC_BCLK		0
++#define TAS2560_PLL_P_MASK		GENMASK(5, 0)
++#define TAS2560_PLL_J			TAS2560_REG(0, 16)
++#define TAS2560_PLL_J_MASK		GENMASK(6, 0)
++#define TAS2560_PLL_D_LSB		TAS2560_REG(0, 17)
++#define TAS2560_PLL_D_MSB		TAS2560_REG(0, 18)
++#define TAS2560_DAI_FMT			TAS2560_REG(0, 20)
++#define TAS2560_DAI_WORDLEN_MASK	GENMASK(1, 0)
++#define TAS2560_DAI_FMT_MASK		GENMASK(4, 2)
++#define TAS2560_DAI_FMT_I2S		(0 << 2)
++#define TAS2560_DAI_FMT_DSP		(1 << 2)
++#define TAS2560_DAI_FMT_RIGHT_J		(2 << 2)
++#define TAS2560_DAI_FMT_LEFT_J		(3 << 2)
++#define TAS2560_ASI_CHANNEL		TAS2560_REG(0, 21)
++#define TAS2560_ASI_CHANNEL_MASK	GENMASK(1, 0)
++#define TAS2560_ASI_OFFSET_1		TAS2560_REG(0, 22)
++#define TAS2560_ASI_CFG_1		TAS2560_REG(0, 24)
++#define TAS2560_TRISTATE		BIT(1)
++#define TAS2560_BCLKINV			BIT(2)
++#define TAS2560_WCLKINV			BIT(3)
++#define TAS2560_BCLKDIR			BIT(4)
++#define TAS2560_WCLKDIR			BIT(5)
++#define TAS2560_DIRINV_MASK		GENMASK(5, 1)
++#define TAS2560_CLK_ERR_1		TAS2560_REG(0, 33)
++#define TAS2560_PWR_STATUS		TAS2560_REG(0, 42)
++#define TAS2560_DR_BOOST_REG_2		TAS2560_REG(0, 60)
++#define TAS2560_DR_BOOST_REG_1		TAS2560_REG(0, 73)
++#define TAS2560_CLK_ERR_2		TAS2560_REG(0, 80)
++#define TAS2560_ID			TAS2560_REG(0, 125)
++#define TAS2560_BOOK_CTRL		TAS2560_REG(0, 127)
++
++/* DSP coefficient pages */
++#define TAS2560_HPF_CUTOFF_CTL1		TAS2560_REG(50, 28)
++#define TAS2560_HPF_CUTOFF_CTL2		TAS2560_REG(50, 32)
++#define TAS2560_HPF_CUTOFF_CTL3		TAS2560_REG(50, 36)
++#define TAS2560_ISENSE_PATH_CTL1	TAS2560_REG(50, 40)
++#define TAS2560_ISENSE_PATH_CTL2	TAS2560_REG(50, 44)
++#define TAS2560_ISENSE_PATH_CTL3	TAS2560_REG(50, 48)
++#define TAS2560_VLIMIT_THRESHOLD1	TAS2560_REG(50, 60)
++#define TAS2560_VLIMIT_THRESHOLD2	TAS2560_REG(50, 64)
++#define TAS2560_VLIMIT_THRESHOLD3	TAS2560_REG(50, 68)
++#define TAS2560_VLIMIT_THRESHOLD4	TAS2560_REG(50, 72)
++#define TAS2560_VLIMIT_THRESHOLD5	TAS2560_REG(50, 76)
++#define TAS2560_VLIMIT_THRESHOLD6	TAS2560_REG(50, 80)
++#define TAS2560_VLIMIT_THRESHOLD7	TAS2560_REG(50, 84)
++#define TAS2560_VLIMIT_THRESHOLD8	TAS2560_REG(50, 88)
++#define TAS2560_VLIMIT_THRESHOLD10	TAS2560_REG(50, 96)
++#define TAS2560_IDLE_CHNL_DETECT	TAS2560_REG(50, 108)
++#define TAS2560_BOOST_ON		TAS2560_REG(51, 16)
++#define TAS2560_BOOST_OFF		TAS2560_REG(51, 20)
++#define TAS2560_BOOST_HEAD		TAS2560_REG(51, 24)
++#define TAS2560_BOOST_TABLE_CTRL1	TAS2560_REG(51, 32)
++#define TAS2560_BOOST_TABLE_CTRL2	TAS2560_REG(51, 36)
++#define TAS2560_BOOST_TABLE_CTRL3	TAS2560_REG(51, 40)
++#define TAS2560_BOOST_TABLE_CTRL4	TAS2560_REG(51, 44)
++#define TAS2560_BOOST_TABLE_CTRL5	TAS2560_REG(51, 48)
++#define TAS2560_BOOST_TABLE_CTRL6	TAS2560_REG(51, 52)
++#define TAS2560_BOOST_TABLE_CTRL7	TAS2560_REG(51, 56)
++#define TAS2560_BOOST_TABLE_CTRL8	TAS2560_REG(51, 60)
++#define TAS2560_BOOST_TABLE_CTRL9	TAS2560_REG(51, 64)
++#define TAS2560_THERMAL_FOLDBACK	TAS2560_REG(51, 100)
++#define TAS2560_VSENSE_DEL_CTL1		TAS2560_REG(52, 52)
++#define TAS2560_VSENSE_DEL_CTL2		TAS2560_REG(52, 56)
++#define TAS2560_VSENSE_DEL_CTL3		TAS2560_REG(52, 60)
++#define TAS2560_VSENSE_DEL_CTL4		TAS2560_REG(52, 64)
++#define TAS2560_VSENSE_DEL_CTL5		TAS2560_REG(52, 68)
++
++#define TAS2560_MAX_REG			TAS2560_REG(53, 127)
++
++struct tas2560_coef {
++	unsigned int reg;
++	u8 val[4];
++};
++
++/* Isense HPF 2 Hz, output HPF all-pass */
++static const struct tas2560_coef tas2560_hpf_coefs[] = {
++	{ TAS2560_ISENSE_PATH_CTL1, { 0x7f, 0xfb, 0xb5, 0x00 } },
++	{ TAS2560_ISENSE_PATH_CTL2, { 0x80, 0x04, 0x4c, 0x00 } },
++	{ TAS2560_ISENSE_PATH_CTL3, { 0x7f, 0xf7, 0x6a, 0x00 } },
++	{ TAS2560_HPF_CUTOFF_CTL1,  { 0x7f, 0xff, 0xff, 0xff } },
++	{ TAS2560_HPF_CUTOFF_CTL2,  { 0x00, 0x00, 0x00, 0x00 } },
++	{ TAS2560_HPF_CUTOFF_CTL3,  { 0x00, 0x00, 0x00, 0x00 } },
++};
++
++/* Boost tables for an 8 Ohm load */
++static const struct tas2560_coef tas2560_8ohm_coefs[] = {
++	{ TAS2560_BOOST_ON,          { 0x75, 0xc2, 0x8e, 0x00 } },
++	{ TAS2560_BOOST_OFF,         { 0x6e, 0x14, 0x79, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL1, { 0x1e, 0x00, 0x00, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL2, { 0x21, 0x3d, 0x71, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL3, { 0x24, 0x7a, 0xe1, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL4, { 0x27, 0xb8, 0x52, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL5, { 0x2a, 0xf5, 0xc3, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL6, { 0x2e, 0x33, 0x33, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL7, { 0x31, 0x70, 0xa4, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL8, { 0x34, 0xae, 0x14, 0x00 } },
++	{ TAS2560_BOOST_TABLE_CTRL9, { 0x00, 0x00, 0x00, 0x00 } },
++};
++
++static const struct tas2560_coef tas2560_misc_coefs[] = {
++	{ TAS2560_IDLE_CHNL_DETECT,  { 0x00, 0x00, 0x00, 0x00 } },
++	{ TAS2560_BOOST_HEAD,        { 0x06, 0x66, 0x66, 0x00 } },
++	{ TAS2560_THERMAL_FOLDBACK,  { 0x39, 0x80, 0x00, 0x00 } },
++	{ TAS2560_VSENSE_DEL_CTL1,   { 0x3a, 0x46, 0x74, 0x00 } },
++	{ TAS2560_VSENSE_DEL_CTL2,   { 0x22, 0xf3, 0x07, 0x00 } },
++	{ TAS2560_VSENSE_DEL_CTL3,   { 0x80, 0x77, 0x61, 0x00 } },
++	{ TAS2560_VSENSE_DEL_CTL4,   { 0x22, 0xa7, 0xcc, 0x00 } },
++	{ TAS2560_VSENSE_DEL_CTL5,   { 0x3a, 0x0c, 0x93, 0x00 } },
++};
++
++/* Voltage limiter (speaker protection) */
++static const struct tas2560_coef tas2560_vlimit_coefs[] = {
++	{ TAS2560_VLIMIT_THRESHOLD1,  { 0x44, 0x0e, 0x56, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD2,  { 0x41, 0xa5, 0xe3, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD3,  { 0x40, 0x94, 0x13, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD4,  { 0x00, 0x22, 0x1d, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD5,  { 0x02, 0x00, 0x00, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD6,  { 0x7c, 0xf7, 0x66, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD7,  { 0x00, 0x88, 0x40, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD8,  { 0x00, 0x06, 0xd3, 0x00 } },
++	{ TAS2560_VLIMIT_THRESHOLD10, { 0x33, 0x43, 0x96, 0x00 } },
++};
++
++struct tas2560_priv {
++	struct device *dev;
++	struct regmap *regmap;
++	struct gpio_desc *reset_gpio;
++	struct regulator *vdd;
++	unsigned int channel;	/* 0 = left slot, 1 = right slot */
++	unsigned int rate;
++	unsigned int bclk;
++	unsigned int slot_width;
++	bool powered;
++	bool unmuted;
++};
++
++static const struct regmap_range_cfg tas2560_ranges[] = {
++	{
++		.range_min = 0,
++		.range_max = TAS2560_MAX_REG,
++		.selector_reg = TAS2560_PAGE_CTRL,
++		.selector_mask = 0xff,
++		.selector_shift = 0,
++		.window_start = 0,
++		.window_len = 128,
++	},
++};
++
++static bool tas2560_volatile(struct device *dev, unsigned int reg)
++{
++	return true;
++}
++
++static const struct regmap_config tas2560_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = TAS2560_MAX_REG,
++	.ranges = tas2560_ranges,
++	.num_ranges = ARRAY_SIZE(tas2560_ranges),
++	.volatile_reg = tas2560_volatile,
++	.cache_type = REGCACHE_NONE,
++};
++
++static int tas2560_write_coefs(struct tas2560_priv *tas, const struct tas2560_coef *c, int n)
++{
++	int i, ret;
++
++	for (i = 0; i < n; i++) {
++		ret = regmap_bulk_write(tas->regmap, c[i].reg, c[i].val, 4);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
++/*
++ * PLL: pll_clk = (bclk * J.D) / P, pll_clk = rate * 1024
++ */
++static int tas2560_set_pll(struct tas2560_priv *tas)
++{
++	unsigned int pll_clk = tas->rate * 1024;
++	unsigned int bclk = tas->bclk;
++	unsigned int p, j, d, div;
++	int ret;
++
++	if (!bclk)
++		return -EINVAL;
++
++	if (bclk <= 40000000)
++		p = 1;
++	else if (bclk <= 80000000)
++		p = 2;
++	else if (bclk <= 160000000)
++		p = 3;
++	else
++		return -EINVAL;
++
++	j = (pll_clk * p) / bclk;
++	d = (pll_clk * p) % bclk;
++	d /= bclk / 10000;
++	div = bclk / (1 << p);
++
++	if (!j || (d == 0 && (div < 512000 || div > 20000000)) ||
++	    (d != 0 && (div < 10000000 || div > 20000000))) {
++		dev_err(tas->dev, "no PLL setting for bclk %u (P=%u J=%u D=%u)\n",
++			bclk, p, j, d);
++		return -EINVAL;
++	}
++
++	ret = regmap_update_bits(tas->regmap, TAS2560_CLK_SEL,
++				 TAS2560_PLL_SRC_MASK | TAS2560_PLL_P_MASK,
++				 (TAS2560_PLL_SRC_BCLK << 6) | p);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_PLL_J,
++			   (j & TAS2560_PLL_J_MASK) | (bclk < 1000000 ? 0x80 : 0));
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_PLL_D_LSB, d & 0xff);
++	if (ret)
++		return ret;
++	return regmap_write(tas->regmap, TAS2560_PLL_D_MSB, (d >> 8) & 0x3f);
++}
++
++static int tas2560_set_rate(struct tas2560_priv *tas)
++{
++	const u8 *v;
++	static const u8 sr48k[] = { 0x01, 0x08, 0x10 };
++	static const u8 sr16k[] = { 0x01, 0x18, 0x20 };
++	static const u8 sr8k[]  = { 0x01, 0x30, 0x20 };
++	int ret;
++
++	switch (tas->rate) {
++	case 48000:
++	case 44100:
++		v = sr48k;
++		break;
++	case 16000:
++		v = sr16k;
++		break;
++	case 8000:
++		v = sr8k;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	ret = regmap_write(tas->regmap, TAS2560_SR_CTRL1, tas->rate == 44100 ? 0x11 : v[0]);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_SR_CTRL2, v[1]);
++	if (ret)
++		return ret;
++	return regmap_write(tas->regmap, TAS2560_SR_CTRL3, v[2]);
++}
++
++/* Static device configuration (downstream tas2560_hw_setup + enable path) */
++static int tas2560_hw_setup(struct tas2560_priv *tas)
++{
++	unsigned int offset;
++	int ret;
++
++	ret = regmap_write(tas->regmap, TAS2560_SW_RESET, 0x01);
++	if (ret)
++		return ret;
++	usleep_range(2000, 3000);
++
++	regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_1, 0x0c);
++	regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_2, 0x33);
++	regmap_write(tas->regmap, TAS2560_CLK_ERR_2, 0x21);
++	regmap_write(tas->regmap, TAS2560_LOAD, 0x83);		/* 8 Ohm, no boost limit */
++	regmap_write(tas->regmap, TAS2560_DEV_MODE, 0x02);
++
++	/* which slot of the frame this amplifier plays */
++	offset = tas->channel ? tas->slot_width + 1 : 1;
++	regmap_write(tas->regmap, TAS2560_ASI_OFFSET_1, offset);
++	regmap_update_bits(tas->regmap, TAS2560_ASI_CHANNEL,
++			   TAS2560_ASI_CHANNEL_MASK, tas->channel ? 1 : 0);
++
++	ret = tas2560_write_coefs(tas, tas2560_misc_coefs, ARRAY_SIZE(tas2560_misc_coefs));
++	if (ret)
++		return ret;
++	ret = tas2560_write_coefs(tas, tas2560_hpf_coefs, ARRAY_SIZE(tas2560_hpf_coefs));
++	if (ret)
++		return ret;
++	ret = tas2560_write_coefs(tas, tas2560_8ohm_coefs, ARRAY_SIZE(tas2560_8ohm_coefs));
++	if (ret)
++		return ret;
++	return tas2560_write_coefs(tas, tas2560_vlimit_coefs, ARRAY_SIZE(tas2560_vlimit_coefs));
++}
++
++static int tas2560_power(struct tas2560_priv *tas, bool on)
++{
++	int ret;
++
++	if (on) {
++		if (tas->powered)
++			return 0;
++		ret = tas2560_hw_setup(tas);
++		if (ret)
++			return ret;
++		ret = tas2560_set_rate(tas);
++		if (ret)
++			return ret;
++		ret = tas2560_set_pll(tas);
++		if (ret)
++			return ret;
++		/* power up, muted */
++		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_PWR_ON | TAS2560_MUTE);
++		usleep_range(16000, 17000);
++		regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x0b);
++		tas->powered = true;
++		if (tas->unmuted)
++			regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE, 0);
++	} else {
++		if (!tas->powered)
++			return 0;
++		regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x00);
++		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_PWR_ON | TAS2560_MUTE);
++		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE);
++		msleep(30);
++		tas->powered = false;
++	}
++	return 0;
++}
++
++static int tas2560_dac_event(struct snd_soc_dapm_widget *w,
++			     struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(component);
++
++	switch (event) {
++	case SND_SOC_DAPM_POST_PMU:
++		return tas2560_power(tas, true);
++	case SND_SOC_DAPM_PRE_PMD:
++		return tas2560_power(tas, false);
++	default:
++		return -EINVAL;
++	}
++}
++
++static int tas2560_mute(struct snd_soc_dai *dai, int mute, int direction)
++{
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
++
++	tas->unmuted = !mute;
++	if (!tas->powered)
++		return 0;
++	return regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE,
++				  mute ? TAS2560_MUTE : 0);
++}
++
++static int tas2560_hw_params(struct snd_pcm_substream *substream,
++			     struct snd_pcm_hw_params *params,
++			     struct snd_soc_dai *dai)
++{
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
++	unsigned int wl;
++	int bclk;
++
++	switch (params_width(params)) {
++	case 16:
++		wl = 0;
++		break;
++	case 20:
++		wl = 1;
++		break;
++	case 24:
++		wl = 2;
++		break;
++	case 32:
++		wl = 3;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	bclk = snd_soc_params_to_bclk(params);
++	if (bclk < 0)
++		return bclk;
++
++	tas->rate = params_rate(params);
++	tas->bclk = bclk;
++	tas->slot_width = params_physical_width(params);
++
++	return regmap_update_bits(tas->regmap, TAS2560_DAI_FMT,
++				  TAS2560_DAI_WORDLEN_MASK, wl);
++}
++
++static int tas2560_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
++{
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
++	u8 cfg = TAS2560_TRISTATE, sfmt;
++
++	switch (fmt & SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK) {
++	case SND_SOC_DAIFMT_CBC_CFC:
++		break;
++	default:
++		dev_err(tas->dev, "only clock consumer mode is supported\n");
++		return -EINVAL;
++	}
++
++	switch (fmt & SND_SOC_DAIFMT_INV_MASK) {
++	case SND_SOC_DAIFMT_NB_NF:
++		break;
++	case SND_SOC_DAIFMT_NB_IF:
++		cfg |= TAS2560_WCLKINV;
++		break;
++	case SND_SOC_DAIFMT_IB_NF:
++		cfg |= TAS2560_BCLKINV;
++		break;
++	case SND_SOC_DAIFMT_IB_IF:
++		cfg |= TAS2560_WCLKINV | TAS2560_BCLKINV;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
++	case SND_SOC_DAIFMT_I2S:
++		sfmt = TAS2560_DAI_FMT_I2S;
++		break;
++	case SND_SOC_DAIFMT_DSP_A:
++	case SND_SOC_DAIFMT_DSP_B:
++		sfmt = TAS2560_DAI_FMT_DSP;
++		break;
++	case SND_SOC_DAIFMT_RIGHT_J:
++		sfmt = TAS2560_DAI_FMT_RIGHT_J;
++		break;
++	case SND_SOC_DAIFMT_LEFT_J:
++		sfmt = TAS2560_DAI_FMT_LEFT_J;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	regmap_update_bits(tas->regmap, TAS2560_ASI_CFG_1, TAS2560_DIRINV_MASK, cfg);
++	return regmap_update_bits(tas->regmap, TAS2560_DAI_FMT, TAS2560_DAI_FMT_MASK, sfmt);
++}
++
++static const struct snd_soc_dai_ops tas2560_dai_ops = {
++	.hw_params	= tas2560_hw_params,
++	.set_fmt	= tas2560_set_dai_fmt,
++	.mute_stream	= tas2560_mute,
++	.no_capture_mute = 1,
++};
++
++static struct snd_soc_dai_driver tas2560_dai[] = {
++	{
++		.name = "tas2560-amplifier",
++		.id = 0,
++		.playback = {
++			.stream_name    = "ASI1 Playback",
++			.channels_min   = 1,
++			.channels_max   = 2,
++			.rates	    = SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_16000 |
++				      SNDRV_PCM_RATE_44100 | SNDRV_PCM_RATE_48000,
++			.formats    = SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE |
++				      SNDRV_PCM_FMTBIT_S32_LE,
++		},
++		.ops = &tas2560_dai_ops,
++	},
++};
++
++static const DECLARE_TLV_DB_SCALE(tas2560_vol_tlv, -1500, 100, 0);
++
++static const struct snd_kcontrol_new tas2560_snd_controls[] = {
++	SOC_SINGLE_TLV("Amp Volume", TAS2560_SPK_CTRL, 0, 15, 0, tas2560_vol_tlv),
++};
++
++static const struct snd_soc_dapm_widget tas2560_dapm_widgets[] = {
++	SND_SOC_DAPM_AIF_IN("ASI1", "ASI1 Playback", 0, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_DAC_E("DAC", NULL, SND_SOC_NOPM, 0, 0, tas2560_dac_event,
++			   SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_OUTPUT("OUT"),
++};
++
++static const struct snd_soc_dapm_route tas2560_audio_map[] = {
++	{ "DAC", NULL, "ASI1" },
++	{ "OUT", NULL, "DAC" },
++};
++
++static const struct snd_soc_component_driver soc_component_dev_tas2560 = {
++	.controls		= tas2560_snd_controls,
++	.num_controls		= ARRAY_SIZE(tas2560_snd_controls),
++	.dapm_widgets		= tas2560_dapm_widgets,
++	.num_dapm_widgets	= ARRAY_SIZE(tas2560_dapm_widgets),
++	.dapm_routes		= tas2560_audio_map,
++	.num_dapm_routes	= ARRAY_SIZE(tas2560_audio_map),
++	.idle_bias_on		= 1,
++	.use_pmdown_time	= 1,
++	.endianness		= 1,
++};
++
++static int tas2560_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct tas2560_priv *tas;
++	unsigned int id;
++	int ret;
++
++	tas = devm_kzalloc(dev, sizeof(*tas), GFP_KERNEL);
++	if (!tas)
++		return -ENOMEM;
++	tas->dev = dev;
++	tas->rate = 48000;
++	tas->bclk = 48000 * 64;
++	tas->slot_width = 32;
++
++	tas->regmap = devm_regmap_init_i2c(client, &tas2560_regmap_config);
++	if (IS_ERR(tas->regmap))
++		return dev_err_probe(dev, PTR_ERR(tas->regmap), "failed to init regmap\n");
++
++	tas->vdd = devm_regulator_get_optional(dev, "vdd");
++	if (IS_ERR(tas->vdd)) {
++		if (PTR_ERR(tas->vdd) != -ENODEV)
++			return dev_err_probe(dev, PTR_ERR(tas->vdd), "failed to get vdd\n");
++		tas->vdd = NULL;
++	}
++	if (tas->vdd) {
++		ret = regulator_enable(tas->vdd);
++		if (ret)
++			return ret;
++	}
++
++	/*
++	 * The reset line may be shared between the left and right amplifier,
++	 * so only release it here; all configuration happens on power-up.
++	 */
++	tas->reset_gpio = devm_gpiod_get_optional(dev, "reset",
++			GPIOD_OUT_LOW | GPIOD_FLAGS_BIT_NONEXCLUSIVE);
++	if (IS_ERR(tas->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(tas->reset_gpio), "failed to get reset gpio\n");
++	if (tas->reset_gpio) {
++		gpiod_set_value_cansleep(tas->reset_gpio, 0);
++		usleep_range(2000, 3000);
++	}
++
++	of_property_read_u32(dev->of_node, "ti,channel", &tas->channel);
++
++	ret = regmap_read(tas->regmap, TAS2560_ID, &id);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read chip id\n");
++	dev_info(dev, "TAS2560 id 0x%02x, %s channel\n", id, tas->channel ? "right" : "left");
++
++	i2c_set_clientdata(client, tas);
++
++	return devm_snd_soc_register_component(dev, &soc_component_dev_tas2560,
++					       tas2560_dai, ARRAY_SIZE(tas2560_dai));
++}
++
++static const struct of_device_id tas2560_of_match[] = {
++	{ .compatible = "ti,tas2560" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, tas2560_of_match);
++
++static const struct i2c_device_id tas2560_id[] = {
++	{ "tas2560" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, tas2560_id);
++
++static struct i2c_driver tas2560_i2c_driver = {
++	.driver = {
++		.name = "tas2560",
++		.of_match_table = tas2560_of_match,
++	},
++	.probe = tas2560_probe,
++	.id_table = tas2560_id,
++};
++module_i2c_driver(tas2560_i2c_driver);
++
++MODULE_DESCRIPTION("ASoC TAS2560 driver");
++MODULE_LICENSE("GPL");

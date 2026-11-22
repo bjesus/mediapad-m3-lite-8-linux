@@ -1,0 +1,13 @@
+# working notes, device dumps, local helper scripts and legacy material are kept out of the repo
+private/
+dumps/
+src/
+out/
+build/
+*.img
+*.img.xz
+*.simg
+*.apk
+*.tar.gz
+*.log
+__pycache__/

@@ -1,0 +1,59 @@
+# Reference: <https://postmarketos.org/devicepkg>
+# Maintainer: Yo'av Moshe <alpine@yoavmoshe.com>
+pkgname=huawei-cpn-config
+pkgdesc="Huawei MediaPad M3 Lite 8 (CPN) configuration on top of the generic qcom-msm89x7 port"
+pkgver=1
+pkgrel=0
+url="https://github.com/bjesus/mediapad-m3-lite-8-linux"
+license="MIT"
+arch="noarch"
+options="!check"
+depends="
+	alsa-ucm-conf
+	gst-libav
+	gst-plugins-bad
+	gst-plugins-good
+	iio-sensor-proxy
+	iw
+	libcamera-gstreamer
+	libcamera-tools
+	msm-firmware-loader
+	postmarketos-base-ui-audio-backend-pipewire
+	snapshot
+	v4l-utils
+"
+source="
+	ucm-huawei-cpn.conf
+	ucm-HiFi.conf
+	firefox-hwdec.js
+	70-huawei-cpn-camera.rules
+"
+
+package() {
+	# ALSA UCM profile for the "huawei-cpn" sound card (PM8937 codec + 2x TAS2560)
+	install -Dm644 "$srcdir"/ucm-huawei-cpn.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/conf.d/huawei-cpn/huawei-cpn.conf
+	install -Dm644 "$srcdir"/ucm-HiFi.conf \
+		"$pkgdir"/usr/share/alsa/ucm2/Huawei/cpn/HiFi.conf
+
+	# Firefox: force V4L2-M2M hardware decoding and prefer H.264 streams
+	install -Dm644 "$srcdir"/firefox-hwdec.js \
+		"$pkgdir"/usr/lib/firefox-esr/defaults/pref/zz-huawei-cpn-hwdec.js
+	install -Dm644 "$srcdir"/firefox-hwdec.js \
+		"$pkgdir"/usr/lib/firefox/defaults/pref/zz-huawei-cpn-hwdec.js
+
+	install -Dm644 "$srcdir"/70-huawei-cpn-camera.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/70-huawei-cpn-camera.rules
+
+	# WCN3680 Wi-Fi NV calibration data: comes from the device's own Android
+	# "vendor" partition, which msm-firmware-loader mounts read-only at boot.
+	mkdir -p "$pkgdir"/lib/firmware/wlan/prima
+	ln -s /run/msm-firmware-loader/mnt/vendor/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin \
+		"$pkgdir"/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
+}
+sha512sums="
+f814826ab26a62ce472c9c9dbfd7509458b7f0bbc1dda3a198ecef08d0e8ce66c42ec885aef5d201975951409e1773e7d8092c967a5ddc08912b89f3c93bc04e  ucm-huawei-cpn.conf
+abbfa3207f6d601c693ed9cdeb38ae64933e64c818d57611ed829bd3aa8fb323fa20d57ba3a6ebf4aeb4f44c2e972b2858065a70033226488d849e539564713c  ucm-HiFi.conf
+20a41958de3a94a7ce973bed6abf57058f09f95fb7d11442a9a37f6ebedad59bdc059fd5ed32fbd1d2a08b20392be645e7dbd21e05a67ab5da7b35ffa27b212a  firefox-hwdec.js
+4c89686de3205ceaf36ff098a4288772dbd6d85820cae19826edd791c5774843a564e7fc5c41c7581dd8a4025ff9549f856de74db57335b8457a3d629152bc6b  70-huawei-cpn-camera.rules
+"

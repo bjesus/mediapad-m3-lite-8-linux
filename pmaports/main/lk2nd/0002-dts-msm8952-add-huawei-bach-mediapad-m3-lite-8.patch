@@ -1,0 +1,155 @@
+diff --git a/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts b/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts
+new file mode 100644
+index 0000000..297f763
+--- /dev/null
++++ b/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts
+@@ -0,0 +1,137 @@
++// SPDX-License-Identifier: BSD-3-Clause
++
++#include <skeleton64.dtsi>
++#include <lk2nd.dtsi>
++
++/*
++ * Huawei MediaPad M3 Lite 8 (CPN, "chopin") and MediaPad M3 Lite 10 (BAH, "bach").
++ * Both share the MSM8940 "bach" platform; the stock bootloader selects the DT by
++ * board-id, so every known variant is listed here. The two sizes are told apart
++ * by the lcdkit panel name on the kernel command line.
++ */
++
++/ {
++	qcom,msm-id = <QCOM_ID_MSM8940 0>;
++	qcom,board-id = <0x1f77 0>,	/* CPN-L03 */
++			<0x1f78 0>,	/* CPN-L09 */
++			<0x1f75 0>,	/* CPN-W09 */
++			<0x1f74 0>,	/* CPN-AL00 */
++			<0x1f68 0>,	/* BAH-L09 */
++			<0x1f66 0>,	/* BAH-L01 */
++			<0x1f65 0>,	/* BAH-W09 */
++			<0x1f64 0>;	/* BAH-AL00 */
++};
++
++&lk2nd {
++	cpn {
++		model = "Huawei MediaPad M3 Lite 8 (CPN)";
++		compatible = "huawei,cpn";
++		lk2nd,match-cmdline = "*lcdkit_cpn_*";
++
++		lk2nd,dtb-files = "msm8940-huawei-cpn";
++
++		gpio-keys {
++			compatible = "gpio-keys";
++			up {
++				lk2nd,code = <KEY_VOLUMEUP>;
++				gpios = <&tlmm 91 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
++		};
++
++		panel {
++			compatible = "huawei,cpn-panel", "lk2nd,panel";
++
++			/* INX panels ship with the Novatek touchscreen */
++			lcdkit_cpn_l03_va_inx_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-inx";
++				touchscreen-compatible = "novatek,nt36672a-ts";
++			};
++			lcdkit_cpn_l09_va_inx_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-inx";
++				touchscreen-compatible = "novatek,nt36672a-ts";
++			};
++			lcdkit_cpn_w09_va_inx_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-inx";
++				touchscreen-compatible = "novatek,nt36672a-ts";
++			};
++			lcdkit_cpn_al00_va_inx_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-inx";
++				touchscreen-compatible = "novatek,nt36672a-ts";
++			};
++
++			/* AUO panels ship with the Himax HX8529-F touchscreen */
++			lcdkit_cpn_l03_va_auo_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auo";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_l09_va_auo_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auo";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_w09_va_auo_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auo";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_al00_va_auo_nt51021_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auo";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_l03_va_auo_nt51021b_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021b-auo";
++				touchscreen-compatible = "himax,hx852es";
++			};
++		};
++	};
++
++	bah {
++		model = "Huawei MediaPad M3 Lite 10 (BAH)";
++		compatible = "huawei,bah";
++		lk2nd,match-cmdline = "*lcdkit_bah_*";
++
++		lk2nd,dtb-files = "msm8940-huawei-bah";
++
++		gpio-keys {
++			compatible = "gpio-keys";
++			up {
++				lk2nd,code = <KEY_VOLUMEUP>;
++				gpios = <&tlmm 91 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
++			};
++		};
++
++		panel {
++			compatible = "huawei,bah-panel", "lk2nd,panel";
++
++			lcdkit_bah_l09_va_boe_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-boe";
++			};
++			lcdkit_bah_l01_va_boe_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-boe";
++			};
++			lcdkit_bah_l03_va_boe_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-boe";
++			};
++			lcdkit_bah_w09_va_boe_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-boe";
++			};
++			lcdkit_bah_al00_va_boe_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-boe";
++			};
++
++			lcdkit_bah_l09_va_inx_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-inx";
++			};
++			lcdkit_bah_l01_va_inx_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-inx";
++			};
++			lcdkit_bah_l03_va_inx_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-inx";
++			};
++			lcdkit_bah_w09_va_inx_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-inx";
++			};
++			lcdkit_bah_al00_va_inx_nt51021_10p1_1200p_video {
++				compatible = "huawei,bah-nt51021-inx";
++			};
++		};
++	};
++};
+diff --git a/lk2nd/device/dts/msm8952/rules.mk b/lk2nd/device/dts/msm8952/rules.mk
+index 9808414..fe18fe4 100644
+--- a/lk2nd/device/dts/msm8952/rules.mk
++++ b/lk2nd/device/dts/msm8952/rules.mk
+@@ -15,6 +15,7 @@ ADTBS += \
+ 	$(LOCAL_DIR)/msm8937-nokia-ple.dtb \
+ 	$(LOCAL_DIR)/msm8937-qrd.dtb \
+ 	$(LOCAL_DIR)/msm8937-xiaomi-land.dtb \
++	$(LOCAL_DIR)/msm8940-huawei-bach.dtb \
+ 	$(LOCAL_DIR)/msm8940-huawei-trt-tl10.dtb \
+ 	$(LOCAL_DIR)/msm8940-mtp.dtb \
+ 	$(LOCAL_DIR)/msm8940-oppo-a57.dtb \

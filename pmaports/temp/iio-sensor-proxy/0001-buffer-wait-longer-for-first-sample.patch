@@ -1,0 +1,32 @@
+From: Huawei CPN mainline port
+Subject: [PATCH] iio-buffer-utils: wait up to 2 s for the first buffer sample
+
+Sensors served by a remote processor (e.g. Qualcomm ADSP via the qcom-smgr
+IIO drivers) need roughly 700 ms after the buffer is enabled before the
+first sample is delivered, because the sensor hub has to power up and
+configure the physical sensor first. is_buffer_usable() gave up after
+500 ms, so iio-sensor-proxy exited with "No sensors or missing kernel
+drivers" on such devices. Allow 2 s; working sensors still return as soon
+as the first sample arrives.
+---
+ src/iio-buffer-utils.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/iio-buffer-utils.c b/src/iio-buffer-utils.c
+--- a/src/iio-buffer-utils.c
++++ b/src/iio-buffer-utils.c
+@@ -919,12 +919,12 @@ is_buffer_usable (char *path)
+ 	} else {
+ 	        fds.fd = fp;
+ 	        fds.events = G_IO_IN | G_IO_ERR;
+-	        g_poll (&fds, 1, 500);
++	        g_poll (&fds, 1, 2000);
+ 
+ 	        if (fds.revents & G_IO_IN)
+ 	                buffer_usable = TRUE;
+ 	        else
+-	                g_warning ("Buffer '%s' did not have data within 0.5s", path);
++	                g_warning ("Buffer '%s' did not have data within 2s", path);
+ 	}
+ 
+ 	return buffer_usable;

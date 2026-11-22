@@ -85,7 +85,8 @@ jobs:
           postmarketos-base-ui-audio-backend = pipewire
           [mirrors]
           CFG
-          mkdir -p "$WORK"
+          # a fresh work dir needs the format version marker, otherwise pmbootstrap asks to migrate it
+          mkdir -p "$WORK" && echo 8 > "$WORK/version"
           pmbootstrap config
           # pmbootstrap needs passwordless sudo and a tty-less environment: runners have both
           sudo -n true

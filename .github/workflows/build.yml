@@ -87,22 +87,29 @@ jobs:
           CFG
           # a fresh work dir needs the format version marker, otherwise pmbootstrap asks to migrate it
           mkdir -p "$WORK" && echo 8 > "$WORK/version"
+          # apk-tools 3.0.10 cannot commit files through the merged-/usr symlinks ("failed to commit
+          # usr/sbin/init"), which breaks systemd chroots. Pin apk.static 3.0.9; tools/pmb keeps it.
+          curl -sSfL -o /tmp/apk-tools-static.apk \
+            https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-static-3.0.9-r0.apk
+          tar -xzf /tmp/apk-tools-static.apk -C /tmp sbin/apk.static 2>/dev/null || tar -xzf /tmp/apk-tools-static.apk -C /tmp
+          install -m755 "$(find /tmp -name apk.static -type f | head -1)" "$WORK/apk.static"
+          "$WORK/apk.static" --version
           pmbootstrap config
           # pmbootstrap needs passwordless sudo and a tty-less environment: runners have both
           sudo -n true
 
       - name: Build packages
         run: |
-          pmbootstrap --details-to-stdout build --arch aarch64 lk2nd
-          pmbootstrap --details-to-stdout build --arch aarch64 --src="$WORK-linux" linux-postmarketos-qcom-msm89x7
-          pmbootstrap --details-to-stdout build --arch aarch64 device-qcom-msm89x7 huawei-cpn-config iio-sensor-proxy
-          pmbootstrap --details-to-stdout build --arch aarch64 libcamera
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 lk2nd
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 --src="$WORK-linux" linux-postmarketos-qcom-msm89x7
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 device-qcom-msm89x7 huawei-cpn-config iio-sensor-proxy
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 libcamera
 
       - name: Build rootfs image
         run: |
-          pmbootstrap --details-to-stdout install --no-sshd --password "${{ github.event.inputs.password || '147147' }}"
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout install --no-sshd --password "${{ github.event.inputs.password || '147147' }}"
           mkdir -p out
-          pmbootstrap export out/export
+          python3 "$GITHUB_WORKSPACE/tools/pmb" export out/export
           ls -la out/export/
 
       - name: Collect artifacts

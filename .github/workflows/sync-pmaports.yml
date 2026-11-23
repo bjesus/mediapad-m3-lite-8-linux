@@ -1,0 +1,57 @@
+name: Sync pmaports fork
+
+# Rebuilds the "huawei-cpn" branch of github.com/bjesus/pmaports as
+# upstream pmaports main + this repository's pmaports/ overlay, so that
+#   git clone -b huawei-cpn https://github.com/bjesus/pmaports
+#   pmbootstrap config aports $PWD/pmaports
+# gives a tree pmbootstrap can use directly.
+
+on:
+  push:
+    branches: [main]
+    paths: ["pmaports/**", ".github/workflows/sync-pmaports.yml"]
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, Monday 04:17 UTC: follow upstream
+  workflow_dispatch:
+
+env:
+  FORK: bjesus/pmaports
+  BRANCH: huawei-cpn
+  PMAPORTS_COMMIT: 82eac8fd85cd2842de7df57727a1c8c8b64b2afd   # known-good upstream base; scheduled runs use main
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: port
+
+      - name: Clone upstream pmaports
+        run: |
+          git clone https://gitlab.postmarketos.org/postmarketOS/pmaports.git pmaports
+          cd pmaports
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            git checkout "$PMAPORTS_COMMIT" || echo "pin not found, using main"
+          fi
+          git checkout -B "$BRANCH"
+
+      - name: Apply overlay
+        run: |
+          cd pmaports
+          cp -r ../port/pmaports/. .
+          git config user.name "pmaports-sync"
+          git config user.email "bjesus@users.noreply.github.com"
+          git add -A
+          git commit -m "Huawei MediaPad M3 Lite 8 (CPN) overlay from bjesus/mediapad-m3-lite-8-linux@${{ github.sha }}
+
+          Upstream base: $(git rev-parse HEAD~0)^ (see git log)" || echo "nothing to commit"
+          git log --oneline -3
+
+      - name: Push to fork
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+        run: |
+          cd pmaports
+          if [ -z "$PUSH_TOKEN" ]; then echo "PUSH_TOKEN secret not set: skipping push"; exit 0; fi
+          git push --force "https://x-access-token:${PUSH_TOKEN}@github.com/${FORK}.git" "$BRANCH"

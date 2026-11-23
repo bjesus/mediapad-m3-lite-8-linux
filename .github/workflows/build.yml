@@ -3,6 +3,7 @@ name: Build postmarketOS image
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore: ["README.md", "PLAN.md", "reference/**", "docs/**"]
   pull_request:
   workflow_dispatch:
@@ -16,8 +17,6 @@ on:
 
 env:
   PMAPORTS_COMMIT: 82eac8fd85cd2842de7df57727a1c8c8b64b2afd
-  LINUX_REPO: https://github.com/msm89x7-mainline/linux.git
-  LINUX_COMMIT: 15c904f9ffe013d23bbd71d3d2113b4e8ef12687
   DEVICE: qcom-msm89x7
   WORK: /home/runner/pmbootstrap
 
@@ -53,14 +52,6 @@ jobs:
           git checkout "$PMAPORTS_COMMIT" || echo "pmaports pin not found, using main tip"
           cp -r "$GITHUB_WORKSPACE/pmaports/." .
           git status --short | head -40
-
-      - name: Fetch kernel source and apply patch
-        run: |
-          git clone --no-checkout "$LINUX_REPO" "$WORK-linux"
-          cd "$WORK-linux"
-          git checkout "$LINUX_COMMIT"
-          git apply --3way "$GITHUB_WORKSPACE"/kernel/*.patch
-          git status --short | wc -l
 
       - name: Restore package and compiler caches
         uses: actions/cache@v4
@@ -114,10 +105,27 @@ jobs:
           # pmbootstrap needs passwordless sudo and a tty-less environment: runners have both
           sudo -n true
 
+      - name: Install package signing key
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          # Sign with the published key (keys/bjesus-pmos.rsa.pub) when the secret is set;
+          # otherwise pmbootstrap generates a throw-away local key.
+          if [ -n "$APK_SIGNING_KEY" ]; then
+            mkdir -p "$WORK/config_abuild"
+            printf '%s\n' "$APK_SIGNING_KEY" > "$WORK/config_abuild/bjesus-pmos.rsa"
+            chmod 600 "$WORK/config_abuild/bjesus-pmos.rsa"
+            cp keys/bjesus-pmos.rsa.pub "$WORK/config_abuild/bjesus-pmos.rsa.pub"
+            echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/bjesus-pmos.rsa"' > "$WORK/config_abuild/abuild.conf"
+            echo "signing with bjesus-pmos.rsa"
+          else
+            echo "APK_SIGNING_KEY not set: packages get a throw-away key"
+          fi
+
       - name: Build packages
         run: |
           python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 lk2nd
-          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 --src="$WORK-linux" linux-postmarketos-qcom-msm89x7
+          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 linux-postmarketos-qcom-msm89x7
           python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 device-qcom-msm89x7 huawei-cpn-config iio-sensor-proxy
           python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout build --arch aarch64 libcamera
 
@@ -150,3 +158,34 @@ jobs:
             out/lk2nd-msm8952.img
             out/README.md
           retention-days: 30
+
+      - name: Publish packages to bjesus/pmos-packages
+        if: github.event_name != 'pull_request'
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          if [ -z "$PUSH_TOKEN" ] || [ -z "$APK_SIGNING_KEY" ]; then
+            echo "PUSH_TOKEN / APK_SIGNING_KEY not set: not publishing"; exit 0
+          fi
+          git clone "https://x-access-token:${PUSH_TOKEN}@github.com/bjesus/pmos-packages.git" pkgrepo
+          mkdir -p pkgrepo/huawei-cpn/edge/aarch64 pkgrepo/keys
+          # pmbootstrap keeps one directory per arch with a signed APKINDEX
+          rsync -a --delete --include='*.apk' --include='APKINDEX.tar.gz' --exclude='*' \
+            "$WORK/packages/edge/aarch64/" pkgrepo/huawei-cpn/edge/aarch64/
+          cp keys/*.rsa.pub pkgrepo/keys/
+          cd pkgrepo
+          git config user.name "mediapad-m3-lite-8-linux CI"
+          git config user.email "bjesus@users.noreply.github.com"
+          git add -A
+          git commit -m "huawei-cpn: packages from bjesus/mediapad-m3-lite-8-linux@${GITHUB_SHA::12}" || exit 0
+          git push
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" \
+            --notes "Flashable image for the Huawei MediaPad M3 Lite 8. See README.md for instructions." \
+            out/rootfs-*.simg.xz out/lk2nd-msm8952.img

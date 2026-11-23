@@ -16,7 +16,6 @@ on:
         default: "147147"
 
 env:
-  PMAPORTS_COMMIT: 82eac8fd85cd2842de7df57727a1c8c8b64b2afd
   DEVICE: qcom-msm89x7
   WORK: /home/runner/pmbootstrap
 
@@ -48,8 +47,9 @@ jobs:
         run: |
           git clone https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$WORK-pmaports"
           cd "$WORK-pmaports"
-          # the commit this port was developed against; fall back to the tip of main
-          git checkout "$PMAPORTS_COMMIT" || echo "pmaports pin not found, using main tip"
+          # Follow upstream main: the Nura binary repository is rolling, so a pinned
+          # pmaports quickly refers to package versions the mirror no longer serves.
+          git log --oneline -1
           cp -r "$GITHUB_WORKSPACE/pmaports/." .
           git status --short | head -40
 
@@ -136,7 +136,13 @@ jobs:
 
       - name: Build rootfs image
         run: |
-          python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout install --no-sshd --password "${{ github.event.inputs.password || '147147' }}"
+          # Refresh the APKINDEX and retry: the mirror may have rotated packages while we were building
+          for attempt in 1 2 3; do
+            python3 "$GITHUB_WORKSPACE/tools/pmb" --details-to-stdout install --no-sshd --password "${{ github.event.inputs.password || '147147' }}" && break
+            echo "install attempt $attempt failed, refreshing package index"
+            python3 "$GITHUB_WORKSPACE/tools/pmb" update || true
+            [ "$attempt" = 3 ] && exit 1
+          done
           mkdir -p out
           python3 "$GITHUB_WORKSPACE/tools/pmb" export out/export
           ls -la out/export/

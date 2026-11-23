@@ -3,7 +3,7 @@
 pkgname=huawei-cpn-config
 pkgdesc="Huawei MediaPad M3 Lite 8 (CPN) configuration on top of the generic qcom-msm89x7 port"
 pkgver=1
-pkgrel=1
+pkgrel=2
 url="https://github.com/bjesus/mediapad-m3-lite-8-linux"
 license="MIT"
 arch="noarch"
@@ -27,6 +27,8 @@ source="
 	ucm-HiFi.conf
 	firefox-hwdec.js
 	70-huawei-cpn-camera.rules
+	bjesus-pmos.rsa.pub
+	huawei-cpn.list
 "
 
 package() {
@@ -45,6 +47,12 @@ package() {
 	install -Dm644 "$srcdir"/70-huawei-cpn-camera.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/70-huawei-cpn-camera.rules
 
+	# Trust and enable the port's package repository (signed kernel/driver updates)
+	install -Dm644 "$srcdir"/bjesus-pmos.rsa.pub \
+		"$pkgdir"/etc/apk/keys/bjesus-pmos.rsa.pub
+	install -Dm644 "$srcdir"/huawei-cpn.list \
+		"$pkgdir"/etc/apk/repositories.d/huawei-cpn.list
+
 	# WCN3680 Wi-Fi NV calibration data: comes from the device's own Android
 	# "vendor" partition, which msm-firmware-loader mounts read-only at boot.
 	mkdir -p "$pkgdir"/lib/firmware/wlan/prima
@@ -56,4 +64,6 @@ f814826ab26a62ce472c9c9dbfd7509458b7f0bbc1dda3a198ecef08d0e8ce66c42ec885aef5d201
 9691ddad45e26b2bd98112da6ddc9f627e727564eac8a358d30f37a2a6855d832583444eb42fda227dbe7a7b1d8547e339fe451566169638f22975a097bbc971  ucm-HiFi.conf
 20a41958de3a94a7ce973bed6abf57058f09f95fb7d11442a9a37f6ebedad59bdc059fd5ed32fbd1d2a08b20392be645e7dbd21e05a67ab5da7b35ffa27b212a  firefox-hwdec.js
 a65a6764d232fd2bb447464813b0d59465f330f1c7bd9ac8d7f3db6889d34cae13fa90f88a87539e2684589e902b7c1f0f45e4b21081c1b6b69111a1139c1acb  70-huawei-cpn-camera.rules
+47215ac8215a6bf76b303c755968951423847a22714aed7d0c68e82fe63113677546a26d5de40454afb5019e0cb6efc18473a1060d98db341f474d932c28d821  bjesus-pmos.rsa.pub
+d0898f4dffc9d3744afc282694cac9f27f5a22a15fc638ca955acc7d503b853cc26a052138c48702e16e4970aa10929ffeac27d63765494ccb19a851560b921f  huawei-cpn.list
 "

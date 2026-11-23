@@ -62,9 +62,9 @@ jobs:
             ${{ env.WORK }}/cache_ccache_aarch64
             ${{ env.WORK }}/cache_ccache_x86_64
             ${{ env.WORK }}/cache_distfiles
-          key: pmb-${{ runner.os }}-${{ hashFiles('pmaports/**', 'kernel/**') }}
+          key: pmb-v2-${{ runner.os }}-${{ hashFiles('pmaports/**', 'kernel/**') }}
           restore-keys: |
-            pmb-${{ runner.os }}-
+            pmb-v2-${{ runner.os }}-
 
       - name: Configure pmbootstrap
         run: |

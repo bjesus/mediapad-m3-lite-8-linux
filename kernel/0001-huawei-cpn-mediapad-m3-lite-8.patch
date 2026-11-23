@@ -22,12 +22,238 @@ index 0e344cb9d..2a2b977f1 100644
  dtb-$(CONFIG_ARCH_QCOM)	+= msm8940-xiaomi-santoni.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= msm8940-xiaomi-ugg.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= msm8953-flipkart-rimob.dtb
+diff --git a/arch/arm64/boot/dts/qcom/msm8937.dtsi b/arch/arm64/boot/dts/qcom/msm8937.dtsi
+index 72bbe648c..ee80e010d 100644
+--- a/arch/arm64/boot/dts/qcom/msm8937.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8937.dtsi
+@@ -46,6 +46,8 @@ cpu0: cpu@0 {
+ 			operating-points-v2 = <&cpu_opp_table_c0>;
+ 			next-level-cache = <&l2_0>;
+ 			#cooling-cells = <2>;
++			power-domains = <&cpu_pd0>;
++			power-domain-names = "psci";
+ 
+ 			l2_0: l2-cache {
+ 				compatible = "cache";
+@@ -64,6 +66,8 @@ cpu1: cpu@1 {
+ 			operating-points-v2 = <&cpu_opp_table_c0>;
+ 			next-level-cache = <&l2_0>;
+ 			#cooling-cells = <2>;
++			power-domains = <&cpu_pd1>;
++			power-domain-names = "psci";
+ 		};
+ 
+ 		cpu2: cpu@2 {
+@@ -75,6 +79,8 @@ cpu2: cpu@2 {
+ 			operating-points-v2 = <&cpu_opp_table_c0>;
+ 			next-level-cache = <&l2_0>;
+ 			#cooling-cells = <2>;
++			power-domains = <&cpu_pd2>;
++			power-domain-names = "psci";
+ 		};
+ 
+ 		cpu3: cpu@3 {
+@@ -86,6 +92,8 @@ cpu3: cpu@3 {
+ 			operating-points-v2 = <&cpu_opp_table_c0>;
+ 			next-level-cache = <&l2_0>;
+ 			#cooling-cells = <2>;
++			power-domains = <&cpu_pd3>;
++			power-domain-names = "psci";
+ 		};
+ 
+ 		cpu4: cpu@100 {
+@@ -97,7 +105,7 @@ cpu4: cpu@100 {
+ 			clocks = <&apcs1>;
+ 			operating-points-v2 = <&cpu_opp_table_c1>;
+ 			#cooling-cells = <2>;
+-			power-domains = <&cpu_pd0>;
++			power-domains = <&cpu_pd4>;
+ 			power-domain-names = "psci";
+ 
+ 			l2_1: l2-cache {
+@@ -117,7 +125,7 @@ cpu5: cpu@101 {
+ 			clocks = <&apcs1>;
+ 			operating-points-v2 = <&cpu_opp_table_c1>;
+ 			#cooling-cells = <2>;
+-			power-domains = <&cpu_pd1>;
++			power-domains = <&cpu_pd5>;
+ 			power-domain-names = "psci";
+ 		};
+ 
+@@ -130,7 +138,7 @@ cpu6: cpu@102 {
+ 			clocks = <&apcs1>;
+ 			operating-points-v2 = <&cpu_opp_table_c1>;
+ 			#cooling-cells = <2>;
+-			power-domains = <&cpu_pd2>;
++			power-domains = <&cpu_pd6>;
+ 			power-domain-names = "psci";
+ 		};
+ 
+@@ -143,7 +151,7 @@ cpu7: cpu@103 {
+ 			clocks = <&apcs1>;
+ 			operating-points-v2 = <&cpu_opp_table_c1>;
+ 			#cooling-cells = <2>;
+-			power-domains = <&cpu_pd3>;
++			power-domains = <&cpu_pd7>;
+ 			power-domain-names = "psci";
+ 		};
+ 
+@@ -188,25 +196,59 @@ core3 {
+ 		};
+ 
+ 		domain-idle-states {
+-			cluster_sleep_0: cluster-power-collapse {
++			little_cluster_gdhs: cluster-sleep-0-0 {
++				compatible = "domain-idle-state";
++				arm,psci-suspend-param = <0x41000043>;
++				entry-latency-us = <380>;
++				exit-latency-us = <337>;
++				min-residency-us = <5664>;
++			};
++
++			little_cluster_pc: cluster-sleep-0-1 {
++				compatible = "domain-idle-state";
++				arm,psci-suspend-param = <0x41000053>;
++				entry-latency-us = <565>;
++				exit-latency-us = <415>;
++				min-residency-us = <6647>;
++			};
++
++			big_cluster_gdhs: cluster-sleep-1-0 {
++				compatible = "domain-idle-state";
++				arm,psci-suspend-param = <0x41000043>;
++				entry-latency-us = <360>;
++				exit-latency-us = <267>;
++				min-residency-us = <4179>;
++			};
++
++			big_cluster_pc: cluster-sleep-1-1 {
+ 				compatible = "domain-idle-state";
+ 				arm,psci-suspend-param = <0x41000053>;
+-				entry-latency-us = <700>;
+-				exit-latency-us = <1000>;
+-				min-residency-us = <6500>;
++				entry-latency-us = <574>;
++				exit-latency-us = <305>;
++				min-residency-us = <5893>;
+ 			};
+ 		};
+ 
+ 		idle-states {
+ 			entry-method = "psci";
+ 
+-			cpu_sleep_0: cpu-sleep-0 {
++			little_cpu_sleep_0: cpu-sleep-0-0 {
++				compatible = "arm,idle-state";
++				idle-state-name = "little-power-collapse";
++				arm,psci-suspend-param = <0x40000003>;
++				entry-latency-us = <179>;
++				exit-latency-us = <221>;
++				min-residency-us = <1581>;
++				local-timer-stop;
++			};
++
++			big_cpu_sleep_0: cpu-sleep-1-0 {
+ 				compatible = "arm,idle-state";
+-				idle-state-name = "standalone-power-collapse";
++				idle-state-name = "big-power-collapse";
+ 				arm,psci-suspend-param = <0x40000003>;
+-				entry-latency-us = <125>;
+-				exit-latency-us = <180>;
+-				min-residency-us = <595>;
++				entry-latency-us = <136>;
++				exit-latency-us = <190>;
++				min-residency-us = <2941>;
+ 				local-timer-stop;
+ 			};
+ 		};
+@@ -405,33 +447,67 @@ psci {
+ 		method = "smc";
+ 		force-psci-domains;
+ 
+-		cluster_pd: power-domain-cluster {
+-			#power-domain-cells = <0>;
+-			domain-idle-states = <&cluster_sleep_0>;
+-		};
+-
+ 		cpu_pd0: power-domain-cpu0 {
+ 			#power-domain-cells = <0>;
+-			power-domains = <&cluster_pd>;
+-			domain-idle-states = <&cpu_sleep_0>;
++			power-domains = <&cluster0_pd>;
++			domain-idle-states = <&little_cpu_sleep_0>;
+ 		};
+ 
+ 		cpu_pd1: power-domain-cpu1 {
+ 			#power-domain-cells = <0>;
+-			power-domains = <&cluster_pd>;
+-			domain-idle-states = <&cpu_sleep_0>;
++			power-domains = <&cluster0_pd>;
++			domain-idle-states = <&little_cpu_sleep_0>;
+ 		};
+ 
+ 		cpu_pd2: power-domain-cpu2 {
+ 			#power-domain-cells = <0>;
+-			power-domains = <&cluster_pd>;
+-			domain-idle-states = <&cpu_sleep_0>;
++			power-domains = <&cluster0_pd>;
++			domain-idle-states = <&little_cpu_sleep_0>;
+ 		};
+ 
+ 		cpu_pd3: power-domain-cpu3 {
+ 			#power-domain-cells = <0>;
+-			power-domains = <&cluster_pd>;
+-			domain-idle-states = <&cpu_sleep_0>;
++			power-domains = <&cluster0_pd>;
++			domain-idle-states = <&little_cpu_sleep_0>;
++		};
++
++		cpu_pd4: power-domain-cpu4 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster1_pd>;
++			domain-idle-states = <&big_cpu_sleep_0>;
++		};
++
++		cpu_pd5: power-domain-cpu5 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster1_pd>;
++			domain-idle-states = <&big_cpu_sleep_0>;
++		};
++
++		cpu_pd6: power-domain-cpu6 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster1_pd>;
++			domain-idle-states = <&big_cpu_sleep_0>;
++		};
++
++		cpu_pd7: power-domain-cpu7 {
++			#power-domain-cells = <0>;
++			power-domains = <&cluster1_pd>;
++			domain-idle-states = <&big_cpu_sleep_0>;
++		};
++
++		/*
++		 * System-level PSCI states (0x42000153/0x42000253/0x42000353) are omitted:
++		 * MSM8940 TZ requires downstream CCI SPM/MPM/RPM coordination (0x42000253
++		 * resets into a boot loop and 0x42000153 freezes userspace once all cores idle).
++		 */
++		cluster0_pd: power-domain-cluster0 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&little_cluster_gdhs>, <&little_cluster_pc>;
++		};
++
++		cluster1_pd: power-domain-cluster1 {
++			#power-domain-cells = <0>;
++			domain-idle-states = <&big_cluster_gdhs>, <&big_cluster_pc>;
+ 		};
+ 	};
+ 
 diff --git a/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
 new file mode 100644
-index 000000000..092accb14
+index 000000000..0a7fbc620
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
-@@ -0,0 +1,1030 @@
+@@ -0,0 +1,1014 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Common device tree for the Huawei MediaPad M3 Lite family ("bach"):
@@ -381,6 +607,7 @@ index 000000000..092accb14
 +
 +		orientation = <1>;
 +		rotation = <270>;
++		lens-focus = <&rear_cam_vcm>;
 +
 +		port {
 +			rear_cam_ep: endpoint {
@@ -389,6 +616,12 @@ index 000000000..092accb14
 +				remote-endpoint = <&csiphy0_ep>;
 +			};
 +		};
++	};
++
++	rear_cam_vcm: actuator@c {
++		compatible = "dongwoon,dw9714";
++		reg = <0x0c>;
++		vcc-supply = <&pm8937_l17>;
 +	};
 +};
 +
@@ -426,28 +659,6 @@ index 000000000..092accb14
 +			};
 +		};
 +	};
-+};
-+
-+/*
-+ * msm8937.dtsi only wires the idle state into the perf cluster (cpu4-7),
-+ * which makes the PSCI cpuidle driver fail for every CPU, so no core ever
-+ * leaves WFI. The power cluster supports the same standalone power collapse
-+ * (downstream lpm-levels "pwr" cluster, spm-cpu-mode "pc", PSCI mode 3).
-+ */
-+&cpu0 {
-+	cpu-idle-states = <&cpu_sleep_0>;
-+};
-+
-+&cpu1 {
-+	cpu-idle-states = <&cpu_sleep_0>;
-+};
-+
-+&cpu2 {
-+	cpu-idle-states = <&cpu_sleep_0>;
-+};
-+
-+&cpu3 {
-+	cpu-idle-states = <&cpu_sleep_0>;
 +};
 +
 +&blsp1_i2c1 {
@@ -494,10 +705,7 @@ index 000000000..092accb14
 +&blsp1_i2c2 {
 +	status = "okay";
 +
-+	/*
-+	 * Two TI TAS2560 class-D speaker amplifiers (left/right) on PRIMARY_MI2S.
-+	 * No mainline driver yet; nodes are kept disabled until one exists.
-+	 */
++	/* Two TI TAS2560 class-D speaker amplifiers (left/right) on QUINARY_MI2S. */
 +	speaker_amp_l: audio-codec@4c {
 +		compatible = "ti,tas2560";
 +		reg = <0x4c>;
@@ -544,6 +752,8 @@ index 000000000..092accb14
 +
 +		touchscreen-size-x = <1200>;
 +		touchscreen-size-y = <1920>;
++
++		status = "disabled";
 +	};
 +
 +	touchscreen@48 {
@@ -1060,10 +1270,10 @@ index 000000000..092accb14
 +};
 diff --git a/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts b/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts
 new file mode 100644
-index 000000000..f8e90dda4
+index 000000000..a7c41b101
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/msm8940-huawei-cpn.dts
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,53 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Huawei MediaPad M3 Lite 8 (CPN-L03 / CPN-L09 / CPN-W09 / CPN-AL00)
@@ -1091,6 +1301,7 @@ index 000000000..f8e90dda4
 +
 +		charge-full-design-microamp-hours = <4800000>;
 +		constant-charge-current-max-microamp = <2000000>;
++		charge-term-current-microamp = <100000>;
 +		voltage-min-design-microvolt = <3250000>;
 +		voltage-max-design-microvolt = <4350000>;
 +	};
@@ -1100,7 +1311,7 @@ index 000000000..f8e90dda4
 +	/*
 +	 * 8.0" 1200x1920 Novatek NT51021 panel from INX or AUO.
 +	 * lk2nd prepends the vendor-specific compatible of the detected module
-+	 * (huawei,cpn-nt51021-inx / huawei,cpn-nt51021-auo / huawei,cpn-nt51021b-auo).
++	 * (huawei,cpn-nt51021-inx / huawei,cpn-nt51021-auo / huawei,cpn-nt51021-auob).
 +	 */
 +	compatible = "huawei,cpn-panel";
 +};
@@ -3621,6 +3832,95 @@ index a3f77b843..6bcddd8d9 100644
  	dev_dbg(&client->dev, "%s: found mode: %dx%d\n", __func__,
  		hi846->cur_mode->width, hi846->cur_mode->height);
  
+diff --git a/drivers/power/supply/pmi8994_fg.c b/drivers/power/supply/pmi8994_fg.c
+index eafa8fd97..072225d55 100644
+--- a/drivers/power/supply/pmi8994_fg.c
++++ b/drivers/power/supply/pmi8994_fg.c
+@@ -647,9 +647,9 @@ static int pmi8994_fg_get_property(struct power_supply *psy,
+ 				val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
+ 				break;
+ 			}
+-			if (temp < 0)
++			if (temp > 0)
+ 				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+-			else if (temp > 0)
++			else if (temp < 0)
+ 				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+ 			else
+ 				val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+@@ -843,8 +843,8 @@ static int pmi8994_fg_notifier_call(struct notifier_block *nb, unsigned long val
+ 		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_STATUS, &propval);
+ 		if (ret)
+ 			chip->status = POWER_SUPPLY_STATUS_UNKNOWN;
+-
+-		chip->status = propval.intval;
++		else
++			chip->status = propval.intval;
+ 
+ 		power_supply_changed(chip->batt_psy);
+ 
+@@ -1074,12 +1074,20 @@ static int pmi8994_fg_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	if (chip->chg_psy) {
++		union power_supply_propval propval;
++
+ 		ret = power_supply_reg_notifier(&chip->nb);
+ 		if (ret) {
+ 			dev_err(chip->dev,
+ 				"Failed to register notifier: %d\n", ret);
+ 			return ret;
+ 		}
++
++		ret = power_supply_get_property(chip->chg_psy,
++						POWER_SUPPLY_PROP_STATUS,
++						&propval);
++		if (!ret)
++			chip->status = propval.intval;
+ 	}
+ 
+ 	return 0;
+diff --git a/drivers/power/supply/qcom-smbchg.c b/drivers/power/supply/qcom-smbchg.c
+index 8ab06f218..eefcf3113 100644
+--- a/drivers/power/supply/qcom-smbchg.c
++++ b/drivers/power/supply/qcom-smbchg.c
+@@ -942,9 +942,18 @@ static void smbchg_detect_work(struct work_struct *work)
+ 				ERR_PTR(ret));
+ 			return;
+ 		}
++	} else if (usb_present && usb_type == POWER_SUPPLY_USB_TYPE_SDP) {
++		ret = smbchg_usb_set_ilim(chip, 500000);
++		if (ret < 0) {
++			dev_err(chip->dev,
++				"Failed to set SDP current limit: %pe\n",
++				ERR_PTR(ret));
++			return;
++		}
+ 	}
+ 
+ 	smbchg_extcon_update(chip, usb_present, otg_present);
++	power_supply_changed(chip->usb_psy);
+ 
+ 	if (!has_role_sw)
+ 		return;
+@@ -1475,14 +1484,15 @@ static int smbchg_init(struct smbchg_chip *chip)
+ 	 * - Enable automatic recharge
+ 	 * - Enable current termination
+ 	 * - Set pre to fast charging transition to automatic
++	 * - Set charge enable polarity to active low
+ 	 * - Set charge enable source to command
+ 	 */
+ 	ret = qcom_pmic_sec_masked_write(
+ 		chip->regmap, chip->base + SMBCHG_CHGR_CHGR_CFG2,
+ 		CHARGER_INHIBIT_BIT | AUTO_RECHG_BIT | I_TERM_BIT |
+-			P2F_CHG_TRAN_BIT | CHG_EN_SRC_BIT,
++			P2F_CHG_TRAN_BIT | CHG_EN_POLARITY_BIT | CHG_EN_SRC_BIT,
+ 		CHG_INHIBIT_EN | AUTO_RCHG_EN | CURRENT_TERM_EN |
+-			PRE_FAST_AUTO | CHG_EN_SRC_CMD);
++			PRE_FAST_AUTO | CHG_EN_POLARITY_BIT | CHG_EN_SRC_CMD);
+ 	if (ret)
+ 		return ret;
+ 
 diff --git a/include/linux/iio/common/qcom_smgr.h b/include/linux/iio/common/qcom_smgr.h
 index 756cb83e2..db65ab37a 100644
 --- a/include/linux/iio/common/qcom_smgr.h
@@ -3693,23 +3993,25 @@ index 172861d17..c8971318a 100644
  obj-$(CONFIG_SND_SOC_TAS2780)	+= snd-soc-tas2780.o
 diff --git a/sound/soc/codecs/tas2560.c b/sound/soc/codecs/tas2560.c
 new file mode 100644
-index 000000000..d0ba0a5de
+index 000000000..320dea02a
 --- /dev/null
 +++ b/sound/soc/codecs/tas2560.c
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,881 @@
 +// SPDX-License-Identifier: GPL-2.0
 +//
 +// ASoC driver for the Texas Instruments TAS2560 mono class-D smart amplifier
 +//
-+// Register sequences derived from TI's downstream tas2560 driver as shipped in
-+// Huawei kernels (MediaPad M3 Lite). The on-chip DSP is programmed with the
-+// static coefficient set used there (speaker protection runs on the host
++// Register sequences derived from TI datasheet SLASE86E and TI's downstream
++// tas2560 driver (Huawei MediaPad M3 Lite). The on-chip DSP is programmed with
++// the static coefficient set used there (speaker protection runs on the host
 +// downstream and is not implemented here).
 +
 +#include <linux/delay.h>
 +#include <linux/gpio/consumer.h>
 +#include <linux/i2c.h>
++#include <linux/math64.h>
 +#include <linux/module.h>
++#include <linux/mutex.h>
 +#include <linux/of.h>
 +#include <linux/regmap.h>
 +#include <linux/regulator/consumer.h>
@@ -3726,6 +4028,7 @@ index 000000000..d0ba0a5de
 +#define TAS2560_DEV_MODE		TAS2560_REG(0, 2)
 +#define TAS2560_SPK_CTRL		TAS2560_REG(0, 4)
 +#define TAS2560_SPK_VOL_MASK		GENMASK(3, 0)
++#define TAS2560_PWR_CTRL_2		TAS2560_REG(0, 5)
 +#define TAS2560_PWR_CTRL		TAS2560_REG(0, 7)
 +#define TAS2560_PWR_MASK		GENMASK(7, 6)
 +#define TAS2560_PWR_ON			BIT(6)
@@ -3739,9 +4042,10 @@ index 000000000..d0ba0a5de
 +#define TAS2560_PLL_SRC_BCLK		0
 +#define TAS2560_PLL_P_MASK		GENMASK(5, 0)
 +#define TAS2560_PLL_J			TAS2560_REG(0, 16)
-+#define TAS2560_PLL_J_MASK		GENMASK(6, 0)
-+#define TAS2560_PLL_D_LSB		TAS2560_REG(0, 17)
-+#define TAS2560_PLL_D_MSB		TAS2560_REG(0, 18)
++#define TAS2560_PLL_LOWF		BIT(7)
++#define TAS2560_PLL_J_MASK		GENMASK(5, 0)
++#define TAS2560_PLL_D_MSB		TAS2560_REG(0, 17)	/* PLL_DVAL_1: D[13:8] */
++#define TAS2560_PLL_D_LSB		TAS2560_REG(0, 18)	/* PLL_DVAL_2: D[7:0] (latches D) */
 +#define TAS2560_DAI_FMT			TAS2560_REG(0, 20)
 +#define TAS2560_DAI_WORDLEN_MASK	GENMASK(1, 0)
 +#define TAS2560_DAI_FMT_MASK		GENMASK(4, 2)
@@ -3761,6 +4065,8 @@ index 000000000..d0ba0a5de
 +#define TAS2560_DIRINV_MASK		GENMASK(5, 1)
 +#define TAS2560_CLK_ERR_1		TAS2560_REG(0, 33)
 +#define TAS2560_PWR_STATUS		TAS2560_REG(0, 42)
++#define TAS2560_PCM_RATE		TAS2560_REG(0, 54)
++#define TAS2560_PCM_RATE_MASK		GENMASK(1, 0)
 +#define TAS2560_DR_BOOST_REG_2		TAS2560_REG(0, 60)
 +#define TAS2560_DR_BOOST_REG_1		TAS2560_REG(0, 73)
 +#define TAS2560_CLK_ERR_2		TAS2560_REG(0, 80)
@@ -3864,10 +4170,17 @@ index 000000000..d0ba0a5de
 +	struct regmap *regmap;
 +	struct gpio_desc *reset_gpio;
 +	struct regulator *vdd;
++	struct mutex lock;
 +	unsigned int channel;	/* 0 = left slot, 1 = right slot */
++	unsigned int dai_fmt;
 +	unsigned int rate;
 +	unsigned int bclk;
 +	unsigned int slot_width;
++	u8 asi_cfg_1;
++	u8 dai_fmt_reg;
++	u8 wordlen;
++	u8 spk_vol;
++	bool vdd_enabled;
 +	bool powered;
 +	bool unmuted;
 +};
@@ -3911,79 +4224,158 @@ index 000000000..d0ba0a5de
 +	return 0;
 +}
 +
++static int tas2560_apply_dai_regs(struct tas2560_priv *tas)
++{
++	int ret;
++
++	ret = regmap_update_bits(tas->regmap, TAS2560_ASI_CFG_1,
++				 TAS2560_DIRINV_MASK, tas->asi_cfg_1);
++	if (ret)
++		return ret;
++
++	return regmap_update_bits(tas->regmap, TAS2560_DAI_FMT,
++				  TAS2560_DAI_FMT_MASK | TAS2560_DAI_WORDLEN_MASK,
++				  tas->dai_fmt_reg | tas->wordlen);
++}
++
++static int tas2560_set_slot_config(struct tas2560_priv *tas)
++{
++	unsigned int offset;
++	int ret;
++
++	switch (tas->dai_fmt) {
++	case SND_SOC_DAIFMT_DSP_A:
++		offset = tas->channel ? tas->slot_width + 1 : 1;
++		break;
++	case SND_SOC_DAIFMT_DSP_B:
++		offset = tas->channel ? tas->slot_width : 0;
++		break;
++	case SND_SOC_DAIFMT_I2S:
++	case SND_SOC_DAIFMT_LEFT_J:
++	case SND_SOC_DAIFMT_RIGHT_J:
++	default:
++		offset = 0;
++		break;
++	}
++
++	ret = regmap_write(tas->regmap, TAS2560_ASI_OFFSET_1, offset);
++	if (ret)
++		return ret;
++
++	return regmap_update_bits(tas->regmap, TAS2560_ASI_CHANNEL,
++				  TAS2560_ASI_CHANNEL_MASK, tas->channel);
++}
++
 +/*
-+ * PLL: pll_clk = (bclk * J.D) / P, pll_clk = rate * 1024
++ * PLL: pll_clk = (bclk / P) * J.D = rate * 1024 (SLASE86E section 9.3.8)
 + */
 +static int tas2560_set_pll(struct tas2560_priv *tas)
 +{
 +	unsigned int pll_clk = tas->rate * 1024;
 +	unsigned int bclk = tas->bclk;
-+	unsigned int p, j, d, div;
++	unsigned int p, p_start;
++	unsigned int pll_in = 0, j = 0, d = 0;
++	u8 p_reg, j_val;
++	bool found = false;
 +	int ret;
 +
-+	if (!bclk)
++	if (!bclk || !pll_clk)
 +		return -EINVAL;
 +
-+	if (bclk <= 40000000)
-+		p = 1;
-+	else if (bclk <= 80000000)
-+		p = 2;
-+	else if (bclk <= 160000000)
-+		p = 3;
-+	else
-+		return -EINVAL;
++	p_start = max(1U, DIV_ROUND_UP(bclk, 20000000U));
++	for (p = p_start; p <= 64; p++) {
++		u64 num;
++		u32 rem;
 +
-+	j = (pll_clk * p) / bclk;
-+	d = (pll_clk * p) % bclk;
-+	d /= bclk / 10000;
-+	div = bclk / (1 << p);
++		pll_in = bclk / p;
++		if (pll_in < 512000)
++			break;
 +
-+	if (!j || (d == 0 && (div < 512000 || div > 20000000)) ||
-+	    (d != 0 && (div < 10000000 || div > 20000000))) {
-+		dev_err(tas->dev, "no PLL setting for bclk %u (P=%u J=%u D=%u)\n",
-+			bclk, p, j, d);
++		num = (u64)pll_clk * p;
++		j = div_u64_rem(num, bclk, &rem);
++		d = DIV_ROUND_CLOSEST_ULL((u64)rem * 10000, bclk);
++		if (d >= 10000) {
++			j++;
++			d -= 10000;
++		}
++
++		if (j < 1 || j > 63)
++			continue;
++
++		if (d == 0) {
++			if (pll_in >= 512000 && pll_in <= 20000000) {
++				found = true;
++				break;
++			}
++		} else {
++			if (pll_in >= 10000000 && pll_in <= 20000000) {
++				found = true;
++				break;
++			}
++		}
++	}
++
++	if (!found) {
++		dev_err(tas->dev, "no valid PLL config for rate=%u bclk=%u\n",
++			tas->rate, bclk);
 +		return -EINVAL;
 +	}
 +
++	p_reg = (p == 64) ? 0 : p;
 +	ret = regmap_update_bits(tas->regmap, TAS2560_CLK_SEL,
 +				 TAS2560_PLL_SRC_MASK | TAS2560_PLL_P_MASK,
-+				 (TAS2560_PLL_SRC_BCLK << 6) | p);
++				 (TAS2560_PLL_SRC_BCLK << 6) | p_reg);
 +	if (ret)
 +		return ret;
-+	ret = regmap_write(tas->regmap, TAS2560_PLL_J,
-+			   (j & TAS2560_PLL_J_MASK) | (bclk < 1000000 ? 0x80 : 0));
++
++	j_val = (j & TAS2560_PLL_J_MASK) | (pll_in < 1000000 ? TAS2560_PLL_LOWF : 0);
++	ret = regmap_write(tas->regmap, TAS2560_PLL_J, j_val);
 +	if (ret)
 +		return ret;
-+	ret = regmap_write(tas->regmap, TAS2560_PLL_D_LSB, d & 0xff);
++
++	/* SLASE86E: MSB (0x11) must be written before LSB (0x12), which latches D */
++	ret = regmap_write(tas->regmap, TAS2560_PLL_D_MSB, (d >> 8) & 0x3f);
 +	if (ret)
 +		return ret;
-+	return regmap_write(tas->regmap, TAS2560_PLL_D_MSB, (d >> 8) & 0x3f);
++	return regmap_write(tas->regmap, TAS2560_PLL_D_LSB, d & 0xff);
 +}
 +
 +static int tas2560_set_rate(struct tas2560_priv *tas)
 +{
-+	const u8 *v;
 +	static const u8 sr48k[] = { 0x01, 0x08, 0x10 };
 +	static const u8 sr16k[] = { 0x01, 0x18, 0x20 };
 +	static const u8 sr8k[]  = { 0x01, 0x30, 0x20 };
++	const u8 *v;
++	u8 pcm_rate;
 +	int ret;
 +
 +	switch (tas->rate) {
 +	case 48000:
++		v = sr48k;
++		pcm_rate = 2;
++		break;
 +	case 44100:
 +		v = sr48k;
++		pcm_rate = 2;
 +		break;
 +	case 16000:
 +		v = sr16k;
++		pcm_rate = 1;
 +		break;
 +	case 8000:
 +		v = sr8k;
++		pcm_rate = 0;
 +		break;
 +	default:
 +		return -EINVAL;
 +	}
 +
-+	ret = regmap_write(tas->regmap, TAS2560_SR_CTRL1, tas->rate == 44100 ? 0x11 : v[0]);
++	ret = regmap_update_bits(tas->regmap, TAS2560_PCM_RATE,
++				 TAS2560_PCM_RATE_MASK, pcm_rate);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_SR_CTRL1,
++			   tas->rate == 44100 ? 0x11 : v[0]);
 +	if (ret)
 +		return ret;
 +	ret = regmap_write(tas->regmap, TAS2560_SR_CTRL2, v[1]);
@@ -3992,10 +4384,9 @@ index 000000000..d0ba0a5de
 +	return regmap_write(tas->regmap, TAS2560_SR_CTRL3, v[2]);
 +}
 +
-+/* Static device configuration (downstream tas2560_hw_setup + enable path) */
-+static int tas2560_hw_setup(struct tas2560_priv *tas)
++/* One-time chip initialization; not called per stream start so ALSA controls persist */
++static int tas2560_init_chip(struct tas2560_priv *tas)
 +{
-+	unsigned int offset;
 +	int ret;
 +
 +	ret = regmap_write(tas->regmap, TAS2560_SW_RESET, 0x01);
@@ -4003,38 +4394,44 @@ index 000000000..d0ba0a5de
 +		return ret;
 +	usleep_range(2000, 3000);
 +
-+	regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_1, 0x0c);
-+	regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_2, 0x33);
-+	regmap_write(tas->regmap, TAS2560_CLK_ERR_2, 0x21);
-+	regmap_write(tas->regmap, TAS2560_LOAD, 0x83);		/* 8 Ohm, no boost limit */
-+	regmap_write(tas->regmap, TAS2560_DEV_MODE, 0x02);
++	ret = regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_1, 0x0c);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_DR_BOOST_REG_2, 0x33);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_CLK_ERR_2, 0x21);
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_LOAD, 0x83);	/* 8 Ohm, no boost limit */
++	if (ret)
++		return ret;
++	ret = regmap_write(tas->regmap, TAS2560_DEV_MODE, 0x02);
++	if (ret)
++		return ret;
 +
-+	/* which slot of the frame this amplifier plays */
-+	offset = tas->channel ? tas->slot_width + 1 : 1;
-+	regmap_write(tas->regmap, TAS2560_ASI_OFFSET_1, offset);
-+	regmap_update_bits(tas->regmap, TAS2560_ASI_CHANNEL,
-+			   TAS2560_ASI_CHANNEL_MASK, tas->channel ? 1 : 0);
++	ret = regmap_update_bits(tas->regmap, TAS2560_SPK_CTRL,
++				 TAS2560_SPK_VOL_MASK, tas->spk_vol);
++	if (ret)
++		return ret;
 +
-+	ret = tas2560_write_coefs(tas, tas2560_misc_coefs, ARRAY_SIZE(tas2560_misc_coefs));
-+	if (ret)
-+		return ret;
-+	ret = tas2560_write_coefs(tas, tas2560_hpf_coefs, ARRAY_SIZE(tas2560_hpf_coefs));
-+	if (ret)
-+		return ret;
-+	ret = tas2560_write_coefs(tas, tas2560_8ohm_coefs, ARRAY_SIZE(tas2560_8ohm_coefs));
-+	if (ret)
-+		return ret;
-+	return tas2560_write_coefs(tas, tas2560_vlimit_coefs, ARRAY_SIZE(tas2560_vlimit_coefs));
++	return tas2560_apply_dai_regs(tas);
 +}
 +
-+static int tas2560_power(struct tas2560_priv *tas, bool on)
++static int tas2560_power_locked(struct tas2560_priv *tas, bool on)
 +{
++	unsigned int val;
 +	int ret;
 +
 +	if (on) {
 +		if (tas->powered)
 +			return 0;
-+		ret = tas2560_hw_setup(tas);
++
++		/* Clear sticky brownout/power error before power-up */
++		ret = regmap_write(tas->regmap, TAS2560_PWR_CTRL_2, 0x00);
++		if (ret)
++			return ret;
++		ret = tas2560_set_slot_config(tas);
 +		if (ret)
 +			return ret;
 +		ret = tas2560_set_rate(tas);
@@ -4043,50 +4440,117 @@ index 000000000..d0ba0a5de
 +		ret = tas2560_set_pll(tas);
 +		if (ret)
 +			return ret;
-+		/* power up, muted */
-+		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_PWR_ON | TAS2560_MUTE);
++
++		/* Power up DSP/boost/Class-D muted first; DSP coefficient pages require power on */
++		ret = regmap_write(tas->regmap, TAS2560_PWR_CTRL,
++				   TAS2560_PWR_ON | TAS2560_MUTE);
++		if (ret)
++			return ret;
 +		usleep_range(16000, 17000);
-+		regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x0b);
++
++		ret = tas2560_write_coefs(tas, tas2560_misc_coefs,
++					  ARRAY_SIZE(tas2560_misc_coefs));
++		if (ret)
++			return ret;
++		ret = tas2560_write_coefs(tas, tas2560_hpf_coefs,
++					  ARRAY_SIZE(tas2560_hpf_coefs));
++		if (ret)
++			return ret;
++		ret = tas2560_write_coefs(tas, tas2560_8ohm_coefs,
++					  ARRAY_SIZE(tas2560_8ohm_coefs));
++		if (ret)
++			return ret;
++		ret = tas2560_write_coefs(tas, tas2560_vlimit_coefs,
++					  ARRAY_SIZE(tas2560_vlimit_coefs));
++		if (ret)
++			return ret;
++
++		ret = regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x0b);
++		if (ret)
++			return ret;
++
 +		tas->powered = true;
-+		if (tas->unmuted)
-+			regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE, 0);
++		if (tas->unmuted) {
++			ret = regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL,
++						 TAS2560_MUTE, 0);
++			if (ret)
++				return ret;
++		}
 +	} else {
 +		if (!tas->powered)
 +			return 0;
-+		regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x00);
-+		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_PWR_ON | TAS2560_MUTE);
-+		regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE);
-+		msleep(30);
++
++		ret = regmap_write(tas->regmap, TAS2560_CLK_ERR_1, 0x00);
++		if (ret)
++			return ret;
++		ret = regmap_write(tas->regmap, TAS2560_PWR_CTRL,
++				   TAS2560_PWR_ON | TAS2560_MUTE);
++		if (ret)
++			return ret;
++		usleep_range(5000, 6000);
++		ret = regmap_write(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE);
++		if (ret)
++			return ret;
++		msleep(10);
++
++		ret = regmap_read(tas->regmap, TAS2560_SPK_CTRL, &val);
++		if (!ret)
++			tas->spk_vol = val & TAS2560_SPK_VOL_MASK;
++
++		/*
++		 * DPCM stops LPAIF BCLK before DAPM PRE_PMD runs, so clearing
++		 * PWR_ON alone leaves internal DAC/Class-D/boost blocks awake
++		 * (STATUS_POWER 0x2A = 0xf0). SLASE86E 9.6.3 ends power-down
++		 * with SW_RESET; re-init preserves SPK_CTRL and DAI settings
++		 * while resetting PWR_CTRL_1 and STATUS_POWER to 0x00.
++		 */
++		ret = tas2560_init_chip(tas);
++		if (ret)
++			return ret;
++
 +		tas->powered = false;
 +	}
++
 +	return 0;
 +}
 +
-+static int tas2560_dac_event(struct snd_soc_dapm_widget *w,
-+			     struct snd_kcontrol *kcontrol, int event)
++static int tas2560_classd_event(struct snd_soc_dapm_widget *w,
++				struct snd_kcontrol *kcontrol, int event)
 +{
 +	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
 +	struct tas2560_priv *tas = snd_soc_component_get_drvdata(component);
++	int ret;
 +
++	mutex_lock(&tas->lock);
 +	switch (event) {
 +	case SND_SOC_DAPM_POST_PMU:
-+		return tas2560_power(tas, true);
++		ret = tas2560_power_locked(tas, true);
++		break;
 +	case SND_SOC_DAPM_PRE_PMD:
-+		return tas2560_power(tas, false);
++		ret = tas2560_power_locked(tas, false);
++		break;
 +	default:
-+		return -EINVAL;
++		ret = -EINVAL;
++		break;
 +	}
++	mutex_unlock(&tas->lock);
++
++	return ret;
 +}
 +
 +static int tas2560_mute(struct snd_soc_dai *dai, int mute, int direction)
 +{
 +	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
++	int ret = 0;
 +
++	mutex_lock(&tas->lock);
 +	tas->unmuted = !mute;
-+	if (!tas->powered)
-+		return 0;
-+	return regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL, TAS2560_MUTE,
-+				  mute ? TAS2560_MUTE : 0);
++	if (tas->powered)
++		ret = regmap_update_bits(tas->regmap, TAS2560_PWR_CTRL,
++					 TAS2560_MUTE, mute ? TAS2560_MUTE : 0);
++	mutex_unlock(&tas->lock);
++
++	return ret;
 +}
 +
 +static int tas2560_hw_params(struct snd_pcm_substream *substream,
@@ -4095,7 +4559,7 @@ index 000000000..d0ba0a5de
 +{
 +	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
 +	unsigned int wl;
-+	int bclk;
++	int bclk, ret;
 +
 +	switch (params_width(params)) {
 +	case 16:
@@ -4118,18 +4582,27 @@ index 000000000..d0ba0a5de
 +	if (bclk < 0)
 +		return bclk;
 +
++	mutex_lock(&tas->lock);
 +	tas->rate = params_rate(params);
 +	tas->bclk = bclk;
 +	tas->slot_width = params_physical_width(params);
++	tas->wordlen = wl;
 +
-+	return regmap_update_bits(tas->regmap, TAS2560_DAI_FMT,
-+				  TAS2560_DAI_WORDLEN_MASK, wl);
++	ret = regmap_update_bits(tas->regmap, TAS2560_DAI_FMT,
++				 TAS2560_DAI_WORDLEN_MASK, wl);
++	if (!ret)
++		ret = tas2560_set_slot_config(tas);
++	mutex_unlock(&tas->lock);
++
++	return ret;
 +}
 +
 +static int tas2560_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 +{
 +	struct tas2560_priv *tas = snd_soc_component_get_drvdata(dai->component);
 +	u8 cfg = TAS2560_TRISTATE, sfmt;
++	unsigned int format = fmt & SND_SOC_DAIFMT_FORMAT_MASK;
++	int ret;
 +
 +	switch (fmt & SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK) {
 +	case SND_SOC_DAIFMT_CBC_CFC:
@@ -4155,7 +4628,7 @@ index 000000000..d0ba0a5de
 +		return -EINVAL;
 +	}
 +
-+	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
++	switch (format) {
 +	case SND_SOC_DAIFMT_I2S:
 +		sfmt = TAS2560_DAI_FMT_I2S;
 +		break;
@@ -4173,8 +4646,21 @@ index 000000000..d0ba0a5de
 +		return -EINVAL;
 +	}
 +
-+	regmap_update_bits(tas->regmap, TAS2560_ASI_CFG_1, TAS2560_DIRINV_MASK, cfg);
-+	return regmap_update_bits(tas->regmap, TAS2560_DAI_FMT, TAS2560_DAI_FMT_MASK, sfmt);
++	mutex_lock(&tas->lock);
++	tas->dai_fmt = format;
++	tas->asi_cfg_1 = cfg;
++	tas->dai_fmt_reg = sfmt;
++
++	ret = regmap_update_bits(tas->regmap, TAS2560_ASI_CFG_1,
++				 TAS2560_DIRINV_MASK, cfg);
++	if (!ret)
++		ret = regmap_update_bits(tas->regmap, TAS2560_DAI_FMT,
++					 TAS2560_DAI_FMT_MASK, sfmt);
++	if (!ret)
++		ret = tas2560_set_slot_config(tas);
++	mutex_unlock(&tas->lock);
++
++	return ret;
 +}
 +
 +static const struct snd_soc_dai_ops tas2560_dai_ops = {
@@ -4201,7 +4687,8 @@ index 000000000..d0ba0a5de
 +	},
 +};
 +
-+static const DECLARE_TLV_DB_SCALE(tas2560_vol_tlv, -1500, 100, 0);
++/* SLASE86E Table 63: SPK_CTRL[3:0] digital gain 0 dB .. +15 dB */
++static const DECLARE_TLV_DB_SCALE(tas2560_vol_tlv, 0, 100, 0);
 +
 +static const struct snd_kcontrol_new tas2560_snd_controls[] = {
 +	SOC_SINGLE_TLV("Amp Volume", TAS2560_SPK_CTRL, 0, 15, 0, tas2560_vol_tlv),
@@ -4209,15 +4696,66 @@ index 000000000..d0ba0a5de
 +
 +static const struct snd_soc_dapm_widget tas2560_dapm_widgets[] = {
 +	SND_SOC_DAPM_AIF_IN("ASI1", "ASI1 Playback", 0, SND_SOC_NOPM, 0, 0),
-+	SND_SOC_DAPM_DAC_E("DAC", NULL, SND_SOC_NOPM, 0, 0, tas2560_dac_event,
-+			   SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_DAC("DAC", NULL, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_OUT_DRV_E("ClassD", SND_SOC_NOPM, 0, 0, NULL, 0,
++			       tas2560_classd_event,
++			       SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
 +	SND_SOC_DAPM_OUTPUT("OUT"),
 +};
 +
 +static const struct snd_soc_dapm_route tas2560_audio_map[] = {
 +	{ "DAC", NULL, "ASI1" },
-+	{ "OUT", NULL, "DAC" },
++	{ "ClassD", NULL, "DAC" },
++	{ "OUT", NULL, "ClassD" },
 +};
++
++static int tas2560_suspend(struct snd_soc_component *component)
++{
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(component);
++	unsigned int val;
++	int ret;
++
++	mutex_lock(&tas->lock);
++	ret = regmap_read(tas->regmap, TAS2560_SPK_CTRL, &val);
++	if (!ret)
++		tas->spk_vol = val & TAS2560_SPK_VOL_MASK;
++	if (tas->powered) {
++		ret = tas2560_power_locked(tas, false);
++		if (ret) {
++			mutex_unlock(&tas->lock);
++			return ret;
++		}
++	}
++	if (tas->vdd && tas->vdd_enabled) {
++		regulator_disable(tas->vdd);
++		tas->vdd_enabled = false;
++	}
++	mutex_unlock(&tas->lock);
++
++	return 0;
++}
++
++static int tas2560_resume(struct snd_soc_component *component)
++{
++	struct tas2560_priv *tas = snd_soc_component_get_drvdata(component);
++	int ret;
++
++	mutex_lock(&tas->lock);
++	if (tas->vdd && !tas->vdd_enabled) {
++		ret = regulator_enable(tas->vdd);
++		if (ret) {
++			mutex_unlock(&tas->lock);
++			return ret;
++		}
++		tas->vdd_enabled = true;
++		usleep_range(1000, 2000);
++	}
++
++	ret = tas2560_init_chip(tas);
++	mutex_unlock(&tas->lock);
++
++	return ret;
++}
 +
 +static const struct snd_soc_component_driver soc_component_dev_tas2560 = {
 +	.controls		= tas2560_snd_controls,
@@ -4226,10 +4764,21 @@ index 000000000..d0ba0a5de
 +	.num_dapm_widgets	= ARRAY_SIZE(tas2560_dapm_widgets),
 +	.dapm_routes		= tas2560_audio_map,
 +	.num_dapm_routes	= ARRAY_SIZE(tas2560_audio_map),
++	.suspend		= tas2560_suspend,
++	.resume			= tas2560_resume,
 +	.idle_bias_on		= 1,
-+	.use_pmdown_time	= 1,
 +	.endianness		= 1,
 +};
++
++static void tas2560_regulator_disable(void *data)
++{
++	struct tas2560_priv *tas = data;
++
++	if (tas->vdd && tas->vdd_enabled) {
++		regulator_disable(tas->vdd);
++		tas->vdd_enabled = false;
++	}
++}
 +
 +static int tas2560_probe(struct i2c_client *client)
 +{
@@ -4241,10 +4790,16 @@ index 000000000..d0ba0a5de
 +	tas = devm_kzalloc(dev, sizeof(*tas), GFP_KERNEL);
 +	if (!tas)
 +		return -ENOMEM;
++
++	mutex_init(&tas->lock);
 +	tas->dev = dev;
++	tas->dai_fmt = SND_SOC_DAIFMT_I2S;
++	tas->asi_cfg_1 = TAS2560_TRISTATE;
++	tas->dai_fmt_reg = TAS2560_DAI_FMT_I2S;
 +	tas->rate = 48000;
-+	tas->bclk = 48000 * 64;
-+	tas->slot_width = 32;
++	tas->bclk = 48000 * 32;
++	tas->slot_width = 16;
++	tas->spk_vol = 0x0f;
 +
 +	tas->regmap = devm_regmap_init_i2c(client, &tas2560_regmap_config);
 +	if (IS_ERR(tas->regmap))
@@ -4260,11 +4815,15 @@ index 000000000..d0ba0a5de
 +		ret = regulator_enable(tas->vdd);
 +		if (ret)
 +			return ret;
++		tas->vdd_enabled = true;
++		ret = devm_add_action_or_reset(dev, tas2560_regulator_disable, tas);
++		if (ret)
++			return ret;
 +	}
 +
 +	/*
 +	 * The reset line may be shared between the left and right amplifier,
-+	 * so only release it here; all configuration happens on power-up.
++	 * so deassert it here and leave it deasserted across PM.
 +	 */
 +	tas->reset_gpio = devm_gpiod_get_optional(dev, "reset",
 +			GPIOD_OUT_LOW | GPIOD_FLAGS_BIT_NONEXCLUSIVE);
@@ -4276,10 +4835,17 @@ index 000000000..d0ba0a5de
 +	}
 +
 +	of_property_read_u32(dev->of_node, "ti,channel", &tas->channel);
++	if (tas->channel > 1)
++		return -EINVAL;
 +
 +	ret = regmap_read(tas->regmap, TAS2560_ID, &id);
 +	if (ret)
 +		return dev_err_probe(dev, ret, "failed to read chip id\n");
++
++	ret = tas2560_init_chip(tas);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to initialize chip\n");
++
 +	dev_info(dev, "TAS2560 id 0x%02x, %s channel\n", id, tas->channel ? "right" : "left");
 +
 +	i2c_set_clientdata(client, tas);

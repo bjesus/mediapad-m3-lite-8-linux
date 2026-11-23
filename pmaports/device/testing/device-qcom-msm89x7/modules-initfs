@@ -2,6 +2,7 @@ atmel_mxt_ts
 cyttsp5
 edt_ft5x06
 goodix_ts
+himax_hx852x
 led_class_multicolor
 lp855x_bl
 leds_qcom_lpg

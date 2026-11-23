@@ -3,7 +3,7 @@
 pkgname=huawei-cpn-config
 pkgdesc="Huawei MediaPad M3 Lite 8 (CPN) configuration on top of the generic qcom-msm89x7 port"
 pkgver=1
-pkgrel=0
+pkgrel=1
 url="https://github.com/bjesus/mediapad-m3-lite-8-linux"
 license="MIT"
 arch="noarch"
@@ -53,7 +53,7 @@ package() {
 }
 sha512sums="
 f814826ab26a62ce472c9c9dbfd7509458b7f0bbc1dda3a198ecef08d0e8ce66c42ec885aef5d201975951409e1773e7d8092c967a5ddc08912b89f3c93bc04e  ucm-huawei-cpn.conf
-abbfa3207f6d601c693ed9cdeb38ae64933e64c818d57611ed829bd3aa8fb323fa20d57ba3a6ebf4aeb4f44c2e972b2858065a70033226488d849e539564713c  ucm-HiFi.conf
+9691ddad45e26b2bd98112da6ddc9f627e727564eac8a358d30f37a2a6855d832583444eb42fda227dbe7a7b1d8547e339fe451566169638f22975a097bbc971  ucm-HiFi.conf
 20a41958de3a94a7ce973bed6abf57058f09f95fb7d11442a9a37f6ebedad59bdc059fd5ed32fbd1d2a08b20392be645e7dbd21e05a67ab5da7b35ffa27b212a  firefox-hwdec.js
-4c89686de3205ceaf36ff098a4288772dbd6d85820cae19826edd791c5774843a564e7fc5c41c7581dd8a4025ff9549f856de74db57335b8457a3d629152bc6b  70-huawei-cpn-camera.rules
+a65a6764d232fd2bb447464813b0d59465f330f1c7bd9ac8d7f3db6889d34cae13fa90f88a87539e2684589e902b7c1f0f45e4b21081c1b6b69111a1139c1acb  70-huawei-cpn-camera.rules
 "

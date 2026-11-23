@@ -1,9 +1,9 @@
 diff --git a/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts b/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts
 new file mode 100644
-index 0000000..297f763
+index 0000000..0a425d6
 --- /dev/null
 +++ b/lk2nd/device/dts/msm8952/msm8940-huawei-bach.dts
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,149 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +
 +#include <skeleton64.dtsi>
@@ -50,19 +50,19 @@ index 0000000..297f763
 +			/* INX panels ship with the Novatek touchscreen */
 +			lcdkit_cpn_l03_va_inx_nt51021_8p0_1200p_video {
 +				compatible = "huawei,cpn-nt51021-inx";
-+				touchscreen-compatible = "novatek,nt36672a-ts";
++				touchscreen-compatible = "novatek,nt36525-i2c";
 +			};
 +			lcdkit_cpn_l09_va_inx_nt51021_8p0_1200p_video {
 +				compatible = "huawei,cpn-nt51021-inx";
-+				touchscreen-compatible = "novatek,nt36672a-ts";
++				touchscreen-compatible = "novatek,nt36525-i2c";
 +			};
 +			lcdkit_cpn_w09_va_inx_nt51021_8p0_1200p_video {
 +				compatible = "huawei,cpn-nt51021-inx";
-+				touchscreen-compatible = "novatek,nt36672a-ts";
++				touchscreen-compatible = "novatek,nt36525-i2c";
 +			};
 +			lcdkit_cpn_al00_va_inx_nt51021_8p0_1200p_video {
 +				compatible = "huawei,cpn-nt51021-inx";
-+				touchscreen-compatible = "novatek,nt36672a-ts";
++				touchscreen-compatible = "novatek,nt36525-i2c";
 +			};
 +
 +			/* AUO panels ship with the Himax HX8529-F touchscreen */
@@ -83,7 +83,19 @@ index 0000000..297f763
 +				touchscreen-compatible = "himax,hx852es";
 +			};
 +			lcdkit_cpn_l03_va_auo_nt51021b_8p0_1200p_video {
-+				compatible = "huawei,cpn-nt51021b-auo";
++				compatible = "huawei,cpn-nt51021-auob";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_l09_va_auo_nt51021b_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auob";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_w09_va_auo_nt51021b_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auob";
++				touchscreen-compatible = "himax,hx852es";
++			};
++			lcdkit_cpn_al00_va_auo_nt51021b_8p0_1200p_video {
++				compatible = "huawei,cpn-nt51021-auob";
 +				touchscreen-compatible = "himax,hx852es";
 +			};
 +		};

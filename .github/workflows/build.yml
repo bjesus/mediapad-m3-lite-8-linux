@@ -117,6 +117,8 @@ jobs:
             chmod 600 "$WORK/config_abuild/bjesus-pmos.rsa"
             cp keys/bjesus-pmos.rsa.pub "$WORK/config_abuild/bjesus-pmos.rsa.pub"
             echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/bjesus-pmos.rsa"' > "$WORK/config_abuild/abuild.conf"
+            # abuild runs as the chroot's "pmos" user (uid 12345), which must be able to read the key
+            sudo chown -R 12345:12345 "$WORK/config_abuild"
             echo "signing with bjesus-pmos.rsa"
           else
             echo "APK_SIGNING_KEY not set: packages get a throw-away key"

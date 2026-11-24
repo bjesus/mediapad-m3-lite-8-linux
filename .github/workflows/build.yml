@@ -102,10 +102,16 @@ jobs:
           mkdir -p "$WORK" && echo 8 > "$WORK/version"
           # apk-tools 3.0.10 cannot commit files through the merged-/usr symlinks ("failed to commit
           # usr/sbin/init"), which breaks systemd chroots. Pin apk.static 3.0.9; tools/pmb keeps it.
-          curl -sSfL -o /tmp/apk-tools-static.apk \
-            https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-static-3.0.9-r0.apk
-          tar -xzf /tmp/apk-tools-static.apk -C /tmp sbin/apk.static 2>/dev/null || tar -xzf /tmp/apk-tools-static.apk -C /tmp
-          install -m755 "$(find /tmp -name apk.static -type f | head -1)" "$WORK/apk.static"
+          # Alpine edge rotates old apk-tools-static builds out, so the pinned binary is kept in
+          # bjesus/pmos-packages (tools/); the Alpine URL is tried first in case it is still there.
+          if curl -sSfL -o /tmp/apk-tools-static.apk \
+               https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/apk-tools-static-3.0.9-r0.apk; then
+            tar -xzf /tmp/apk-tools-static.apk -C /tmp sbin/apk.static 2>/dev/null || tar -xzf /tmp/apk-tools-static.apk -C /tmp
+            install -m755 "$(find /tmp -name apk.static -type f | head -1)" "$WORK/apk.static"
+          else
+            curl -sSfL -o "$WORK/apk.static" https://raw.githubusercontent.com/bjesus/pmos-packages/main/tools/apk.static-3.0.9-x86_64
+            chmod 755 "$WORK/apk.static"
+          fi
           "$WORK/apk.static" --version
           pmbootstrap config
           # pmbootstrap needs passwordless sudo and a tty-less environment: runners have both

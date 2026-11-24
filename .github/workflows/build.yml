@@ -51,7 +51,7 @@ jobs:
           # main by a few hours, and pmbootstrap compiles every package whose APKBUILD
           # is newer than the binary (a 4-hour systemd build under emulation, in one
           # run). An older tree only ever resolves to already-published binaries.
-          git checkout "$(git rev-list -n1 --before='2 days ago' main)"
+          git checkout "$(git rev-list -n1 --before='2 days ago' refs/remotes/origin/main)"
           git log --oneline -1
           cp -r "$GITHUB_WORKSPACE/pmaports/." .
           git status --short | head -40

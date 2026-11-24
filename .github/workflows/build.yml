@@ -15,6 +15,9 @@ on:
         description: "Login password baked into the image"
         default: "147147"
 
+permissions:
+  contents: write   # releases
+
 env:
   DEVICE: qcom-msm89x7
   WORK: /home/runner/pmbootstrap

@@ -47,8 +47,11 @@ jobs:
         run: |
           git clone https://gitlab.postmarketos.org/postmarketOS/pmaports.git "$WORK-pmaports"
           cd "$WORK-pmaports"
-          # Follow upstream main: the Nura binary repository is rolling, so a pinned
-          # pmaports quickly refers to package versions the mirror no longer serves.
+          # Use upstream pmaports as of two days ago: the Nura binary repository lags
+          # main by a few hours, and pmbootstrap compiles every package whose APKBUILD
+          # is newer than the binary (a 4-hour systemd build under emulation, in one
+          # run). An older tree only ever resolves to already-published binaries.
+          git checkout "$(git rev-list -n1 --before='2 days ago' main)"
           git log --oneline -1
           cp -r "$GITHUB_WORKSPACE/pmaports/." .
           git status --short | head -40
@@ -86,7 +89,7 @@ jobs:
           is_default_channel = False
           extra_packages = huawei-cpn-config
           service_manager = systemd
-          build_pkgs_on_install = True
+          build_pkgs_on_install = False
           jobs = 4
           [providers]
           postmarketos-base-ui-audio-backend = pipewire

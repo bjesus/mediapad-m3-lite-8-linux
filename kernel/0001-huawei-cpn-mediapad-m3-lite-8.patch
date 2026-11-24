@@ -250,10 +250,10 @@ index 72bbe648c..ee80e010d 100644
  
 diff --git a/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
 new file mode 100644
-index 000000000..0a7fbc620
+index 000000000..092edfd3c
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/msm8940-huawei-bach.dtsi
-@@ -0,0 +1,1014 @@
+@@ -0,0 +1,1021 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Common device tree for the Huawei MediaPad M3 Lite family ("bach"):
@@ -474,6 +474,13 @@ index 000000000..0a7fbc620
 +		gpio = <&tlmm 133 GPIO_ACTIVE_HIGH>;
 +		enable-active-high;
 +		vin-supply = <&pm8937_l6>;
++		/*
++		 * Also powers the I2C side of the rear AF actuator (dw9714), which
++		 * has no second supply property: keep it on so the VCM's probe-time
++		 * I2C access cannot time out on the CCI master and corrupt the
++		 * concurrent Hi-846 chip-id read (seen as "i2c read error: -6").
++		 */
++		regulator-always-on;
 +	};
 +
 +	vph_pwr: regulator-vph-pwr {

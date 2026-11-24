@@ -2,7 +2,7 @@ maintainer="Barnabas Czeman <barnabas.czeman@postmarketos.org>"
 _flavor="postmarketos-qcom-msm89x7"
 pkgname=linux-postmarketos-qcom-msm89x7
 pkgver=7.1.3
-pkgrel=100   # kept far above upstream's pkgrel so this package always wins over the Nura binary
+pkgrel=101   # kept far above upstream's pkgrel so this package always wins over the Nura binary
 pkgdesc="Mainline kernel fork for Qualcomm QM215/MSM8917/MSM8937/MSM8940/SDM429/SDM439 devices"
 arch="aarch64"
 _carch="arm64"
@@ -31,7 +31,7 @@ makedepends="
 	python3
 	zstd
 "
-_tag="$pkgver-cpn1"
+_tag="$pkgver-cpn2"
 _config="config-$_flavor.$arch"
 source="
 	$pkgname-$_tag.tar.gz::$url/archive/refs/tags/$_tag.tar.gz
@@ -74,6 +74,6 @@ package() {
 		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
 }
 sha512sums="
-c235fc247e56a1f419c814034c413f7d9dfbd899baf72e000a2c41790b89129e0cdea3657c6d77b1f5177e9c3d94a76cc84818a712a1ff536f0631cbf6c3b3a2  linux-postmarketos-qcom-msm89x7-7.1.3-cpn1.tar.gz
+32cffef425cb926a01f920b9fb900d16cb383116f6dc4de5e99109837196ab90850482a6e2c07fdcff305675dae90c526856ba717e541327d79e9da46292656c  linux-postmarketos-qcom-msm89x7-7.1.3-cpn2.tar.gz
 c6b7a5984f4d4327c8241b45051dc5e7cb3102d554878243e0dce27e474e2a8407cb779d4150b9881eb3a1c57580d5bd9d2dc893e93bc33c34fb83af30bdbe6c  config-postmarketos-qcom-msm89x7.aarch64
 "

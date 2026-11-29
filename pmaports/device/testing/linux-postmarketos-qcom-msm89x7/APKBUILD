@@ -74,6 +74,6 @@ package() {
 		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
 }
 sha512sums="
-32cffef425cb926a01f920b9fb900d16cb383116f6dc4de5e99109837196ab90850482a6e2c07fdcff305675dae90c526856ba717e541327d79e9da46292656c  linux-postmarketos-qcom-msm89x7-7.1.3-cpn2.tar.gz
+6e47f74594159e2209c22e122fde8624a807c8f6e9210302969e5ec0d2fe1a03496e49ab1fbef3de4fb31df22250a9c8a18541f655a0449215280a8ea4fb6f03  linux-postmarketos-qcom-msm89x7-7.1.3-cpn2.tar.gz
 c6b7a5984f4d4327c8241b45051dc5e7cb3102d554878243e0dce27e474e2a8407cb779d4150b9881eb3a1c57580d5bd9d2dc893e93bc33c34fb83af30bdbe6c  config-postmarketos-qcom-msm89x7.aarch64
 "

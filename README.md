@@ -6,45 +6,40 @@ MSM8940). It builds on postmarketOS's generic
 [`qcom-msm89x7`](https://wiki.postmarketos.org/wiki/Qualcomm_Snapdragon_425_(MSM8917)) port
 and the [msm89x7-mainline](https://github.com/msm89x7-mainline) kernel, and adds this
 tablet's device tree, drivers and configuration. Everything is built by CI from this
-repository.
+repository. AI assistance was used throughout this port, so it cannot be submitted to postmarketOS, whose contribution policy excludes AI-generated code; it is published here instead.
 
 <!-- video -->
 
-## What works
+## Support
+
+✅ works · ❓ not tested · ❌ not working
 
 | Component | Status |
 |---|---|
-| Display | 1200x1920 panel (all three module variants), backlight, automatic rotation |
-| GPU | Adreno 505 with the open freedreno driver (Phosh fully accelerated) |
-| Touchscreen | Novatek NT36xxx, multi-touch |
-| Buttons | Power, Volume Up, Volume Down |
-| Wi-Fi | 2.4 and 5 GHz |
-| Bluetooth | controller and scanning |
-| Audio | stereo speakers, headphone jack, PipeWire with Speaker/Headphones profiles |
-| Battery and charging | charge level, charging over USB |
-| Cameras | rear and front 8 MP (Hynix Hi-846) through libcamera, rear autofocus; works in GNOME Snapshot |
-| Hardware video decoding | H.264, VP8, HEVC (Venus) in GStreamer and Firefox |
-| Sensors | accelerometer, gyroscope, magnetometer, ambient light (rotation and automatic brightness) |
-| Modem | boots and is managed by ModemManager (see untested) |
-| Suspend and resume | from the power menu or the power button, with CPU idle states (about 0.6 W idle) |
-| USB | postmarketOS USB modes: networking (default), MTP, tethering, charging only |
-| Haptics, hall sensor | devices present |
-
-## Untested
-
-- Headset microphone
-- Bluetooth audio and pairing
-- MicroSD slot
-- Modem data, calls and SMS (no SIM at hand); GPS fix
-- USB OTG host mode
-
-## What does not work yet
-
-- Fingerprint reader (no mainline or libfprint support for this sensor)
-- Compass heading in applications (raw magnetometer only)
-- Proximity sensor
-- VP9 and AV1 hardware decoding (the SoC's video block has no support; Firefox is steered to H.264)
-- Dual boot with Android (lk2nd occupies both `boot` and `recovery`)
+| Display | ✅ 1200x1920 panel (all three module variants), backlight, automatic rotation |
+| GPU | ✅ Adreno 505 with the open freedreno driver, Phosh fully accelerated |
+| Touchscreen | ✅ Novatek NT36xxx, multi-touch |
+| Buttons | ✅ Power, Volume Up, Volume Down |
+| Wi-Fi | ✅ 2.4 and 5 GHz |
+| Bluetooth | ✅ controller and scanning · ❓ pairing and audio |
+| Speakers and headphone jack | ✅ stereo speakers, PipeWire with Speaker/Headphones profiles |
+| Headset microphone | ❓ |
+| Battery and charging | ✅ charge level, charging over USB |
+| Cameras (rear and front) | ✅ 8 MP Hynix Hi-846 through libcamera, rear autofocus; works in GNOME Snapshot |
+| Hardware video decoding | ✅ H.264, VP8, HEVC in GStreamer and Firefox · ❌ VP9 and AV1 (no hardware support; Firefox is steered to H.264) |
+| Accelerometer, gyroscope, ambient light | ✅ rotation and automatic brightness |
+| Magnetometer | ✅ raw values · ❌ compass heading in applications |
+| Proximity sensor | ❌ |
+| Modem | ✅ boots, managed by ModemManager · ❓ data, calls and SMS (no SIM at hand) |
+| GPS | ❓ no fix obtained indoors |
+| Suspend and resume | ✅ from the power menu or the power button, CPU idle states (about 0.6 W idle) |
+| USB | ✅ postmarketOS USB modes: networking (default), MTP, tethering, charging only |
+| USB host (OTG) | ❓ |
+| MicroSD slot | ❓ |
+| Haptics | ❓ device present, not tried |
+| Hall sensor (cover) | ❓ device present, not tried |
+| Fingerprint reader | ❌ no mainline or libfprint support for this sensor |
+| Dual boot with Android | ❌ lk2nd occupies both `boot` and `recovery` |
 
 ## Installing
 
